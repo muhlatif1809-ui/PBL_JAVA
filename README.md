@@ -23,14 +23,42 @@ antara Form 2 ↔ Form 3 dan perubahan status real-time antara Form 5 ↔ Form 4
 - **Apache Maven 3.9+** (`mvn -version`)
 - (Opsional, untuk mode database) **PostgreSQL** dengan database `db_pico`
 
-## Build & Jalankan (mode in-memory, tanpa database)
+## Build & Jalankan (mode database PostgreSQL)
+
+Aplikasi default memakai **database PostgreSQL**. Siapkan database lalu set
+password lewat environment variable.
 
 ```bash
 mvn clean compile
+```
+
+**Buat database & isi data (sekali saja):**
+
+```bash
+# Windows (psql)
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -c "CREATE DATABASE db_pico;"
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d db_pico -f src\main\resources\db_pico.sql
+```
+
+**Set password & jalankan (password tidak ada di kode):**
+
+```powershell
+# PowerShell
+$env:PICO_DB_PASSWORD="<password_postgres_anda>"
 mvn exec:java
 ```
 
-Aplikasi memakai data in-memory: data hilang ketika aplikasi ditutup.
+Environment variable yang dikenali `DatabaseConfig`:
+
+| Env var | Default | Keterangan |
+|---------|---------|------------|
+| `PICO_DB_URL` | `jdbc:postgresql://localhost:5432/db_pico` | URL koneksi |
+| `PICO_DB_USER` | `postgres` | User database |
+| `PICO_DB_PASSWORD` | *(tidak ada)* | **Wajib diisi**; bila kosong koneksi gagal |
+
+**Mode in-memory (tanpa database):** ubah `Main.main()` agar memanggil
+`buildInMemoryContext()` alih-alih `buildDatabaseContext()`. Data hilang saat
+aplikasi ditutup.
 
 ## Akun Demo (siap test)
 
@@ -39,26 +67,6 @@ Aplikasi memakai data in-memory: data hilang ketika aplikasi ditutup.
 | Penjual | `penjual1` | `123456` | Warung Bu Sari (Stand 1) |
 | Penjual | `penjual2` | `123456` | Kedai Mie & Kopi Mas Budi (Stand 2) |
 | Pelanggan | `pelanggan1` | `123456` | Andi Pratama |
-
-## Mode Database (PostgreSQL)
-
-1. Pastikan PostgreSQL berjalan dan driver `postgresql` sudah diunduh otomatis
-   oleh Maven (tercantum di `pom.xml`).
-2. Buat database lalu jalankan skrip:
-
-```bash
-# Windows (psql)
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -c "CREATE DATABASE db_pico;"
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d db_pico -f src\main\resources\db_pico.sql
-```
-
-3. Sesuaikan kredensial di `src/main/java/com/pico/config/DatabaseConfig.java`
-   (default: `postgres` / `180906` / `localhost:5432/db_pico`).
-4. Aktifkan mode database: di `Main.main()`, ganti
-   `AppContext ctx = buildInMemoryContext();`
-   menjadi
-   `AppContext ctx = buildDatabaseContext();`
-5. Jalankan `mvn exec:java`.
 
 ## Struktur Proyek
 
@@ -72,12 +80,12 @@ pico-app/
 └── src/main/
     ├── java/com/pico/
     │   ├── Main.java         # entry point + composition root
-    │   ├── config/           # DatabaseConfig
+    │   ├── config/           # DatabaseConfig (baca environment variable)
     │   ├── model/            # entitas data
     │   ├── repository/       # interface + impl (InMemory & Jdbc)
     │   ├── service/          # logika bisnis
     │   ├── status/           # StatusPesanan (enum)
-    │   └── ui/               # PicoTheme, AppContext, 5 Form
+    │   └── ui/               # PicoTheme, FlowStepper, StatusStepper, 5 Form
     └── resources/db_pico.sql
 ```
 

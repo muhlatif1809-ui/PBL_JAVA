@@ -87,11 +87,18 @@ bergantung pada interface yang benar-benar dipakainya.
 
 | Mode | Kelas impl | Kapan dipakai |
 |------|-----------|----------------|
-| In-memory | `InMemory*Repository` | Default; jalan tanpa database (data hilang saat keluar) |
-| PostgreSQL | `Jdbc*Repository` | Setelah database `db_pico` siap |
+| PostgreSQL | `Jdbc*Repository` | **Default saat ini**; dipakai oleh `Main.main()` via `buildDatabaseContext()` |
+| In-memory | `InMemory*Repository` | Alternatif tanpa database (data hilang saat keluar) via `buildInMemoryContext()` |
 
-Mengaktifkan mode database: ganti `buildInMemoryContext()` menjadi
-`buildDatabaseContext()` di `Main.main()` (lihat README).
+Konfigurasi koneksi (`config/DatabaseConfig`) dibaca dari **environment variable**:
+
+| Env var | Default | Keterangan |
+|---------|---------|------------|
+| `PICO_DB_URL` | `jdbc:postgresql://localhost:5432/db_pico` | URL koneksi |
+| `PICO_DB_USER` | `postgres` | User database |
+| `PICO_DB_PASSWORD` | *(tidak ada)* | **Wajib diisi**; bila kosong koneksi gagal dengan pesan jelas |
+
+Password sengaja **tidak** ditulis di kode agar tidak terekspos saat repositori dibagikan.
 
 ## 5. Model database
 
@@ -114,5 +121,5 @@ com.pico
 │   └── impl                   (InMemory* & Jdbc*)
 ├── service                    (AuthService, MenuService, PesananService, DataChangeNotifier)
 ├── status.StatusPesanan       (enum)
-└── ui                         (PicoTheme, AppContext, 5 Form)
+└── ui                         (PicoTheme, AppContext, FlowStepper, StatusStepper, 5 Form)
 ```

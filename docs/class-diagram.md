@@ -186,8 +186,10 @@ classDiagram
         -DataChangeNotifier notifier
         +getStandById(id) Stand
         +getAllKategori() List~Kategori~
+        +getNamaKategori(kategoriId) String
         +getMenuByStand(standId) List~MenuItem~
         +getAvailableMenusForCustomer(keyword) List~MenuItem~
+        +getMenuById(menuId) MenuItem
         +tambahMenu(...) void
         +updateMenu(...) void
         +toggleMenuTersedia(menuId) void
@@ -204,6 +206,7 @@ classDiagram
         +ubahStatusPesanan(pesananId, statusBaru) void
         +getPesananByPelanggan(id) List~Pesanan~
         +getPesananByStand(standId, filter) List~Pesanan~
+        +getPesananById(pesananId) Pesanan
     }
     class DataChangeNotifier {
         +addChangeListener(listener) void
@@ -236,11 +239,27 @@ classDiagram
     class FormPemesanan
     class FormPembayaranStatus
     class FormProsesPesanan
+    class PicoTheme
+    class FlowStepper
+    class StatusStepper
+    class AppContext
     FormLoginDaftar --> AppContext
     FormMenuPenjual --> AppContext
     FormPemesanan --> AppContext
     FormPembayaranStatus --> AppContext
     FormProsesPesanan --> AppContext
+    FormLoginDaftar ..> FlowStepper
+    FormMenuPenjual ..> FlowStepper
+    FormPemesanan ..> FlowStepper
+    FormPembayaranStatus ..> FlowStepper
+    FormProsesPesanan ..> FlowStepper
+    FormPembayaranStatus ..> StatusStepper
+    FormProsesPesanan ..> StatusStepper
+    FormLoginDaftar ..> PicoTheme
+    FormMenuPenjual ..> PicoTheme
+    FormPemesanan ..> PicoTheme
+    FormPembayaranStatus ..> PicoTheme
+    FormProsesPesanan ..> PicoTheme
 ```
 
 ## 5. Composition root (Main)
