@@ -75,7 +75,7 @@ classDiagram
     CartItem "*" --> "1" MenuItem : mengacu
 ```
 
-## 2. Status pesanan (enum, Open/Closed)
+## 2. Status pesanan (enum)
 
 ```mermaid
 classDiagram
@@ -98,6 +98,10 @@ classDiagram
 ```
 
 Alur normal: `BELUM_BAYAR → MENUNGGU → DIPROSES → SIAP → SELESAI`, dan `BATAL` dapat dari status mana pun kecuali `SELESAI`/`BATAL`.
+
+Enum mengelola kode dan sebagian aturan status. Penambahan status juga dapat
+memerlukan pembaruan komponen UI, khususnya daftar tahap dan pemetaan di
+`StatusStepper`; jadi perubahan belum sepenuhnya tertutup pada enum.
 
 ## 3. Repository (abstraksi akses data + dua implementasi)
 

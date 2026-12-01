@@ -4,28 +4,34 @@
 
 Aplikasi **PICO (Kantin Digital Polinema)** adalah aplikasi desktop Java Swing
 dengan 5 form yang saling berkaitan. Proyek ini disusun dengan **arsitektur
-berlapis (layered architecture)** dan menerapkan prinsip **SOLID**.
+berlapis (layered architecture)** dan menerapkan sebagian prinsip **SOLID**.
+Penerapannya belum menyeluruh; batasan dan bukti implementasi dijelaskan di
+[`solid-review.md`](./solid-review.md).
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│  ui/        Form (Swing)  +  PicoTheme  +  AppContext    │
+│  ui/        Form (Swing)  +  PicoTheme  +  AppContext   │
 ├─────────────────────────────────────────────────────────┤
-│  service/   AuthService · MenuService · PesananService   │
+│  service/   AuthService · MenuService · PesananService  │
 │             DataChangeNotifier                          │
 ├─────────────────────────────────────────────────────────┤
-│  status/    StatusPesanan (enum + aturan transisi)       │
+│  status/    StatusPesanan (enum + aturan transisi)      │
 ├─────────────────────────────────────────────────────────┤
-│  repository/  interface  +  impl/ (InMemory & Jdbc)      │
+│  repository/  interface  +  impl/ (InMemory & Jdbc)     │
 ├─────────────────────────────────────────────────────────┤
-│  model/     Profile · Stand · Kategori · MenuItem ·      │
+│  model/     Profile · Stand · Kategori · MenuItem ·     │
 │             CartItem · Pesanan                          │
 ├─────────────────────────────────────────────────────────┤
-│  config/    DatabaseConfig   |   resources/db_pico.sql   │
+│  config/    DatabaseConfig   |   resources/db_pico.sql  │
 └─────────────────────────────────────────────────────────┘
 ```
 
-Aturan ketergantungan: **lapisan atas boleh bergantung ke bawah, tidak sebaliknya.**
-Form tidak pernah mengakses database; service tidak pernah mengakses Swing.
+Alur ketergantungan utama: UI menggunakan service; service menggunakan
+interface repository dan model; implementasi repository menggunakan model dan
+konfigurasi database. Form tidak mengakses database secara langsung.
+Pengecualian penting: `DataChangeNotifier` berada di package `service`, tetapi
+menggunakan `SwingUtilities` untuk menjadwalkan listener pada event-dispatch
+thread. Jadi service belum sepenuhnya bebas dari ketergantungan Swing.
 
 ## 2. Alur data antar form
 
@@ -45,8 +51,7 @@ tampilannya secara real-time (via `SwingUtilities.invokeLater`).
 ## 3. Penerapan prinsip SOLID
 
 ### S — Single Responsibility Principle
-Kode lama `PicoStore` (529 baris) menangani autentikasi, menu, pesanan, dan
-penyimpanan sekaligus. Kini dipecah:
+Tanggung jawab tingkat aplikasi sudah dipisah ke beberapa kelompok:
 
 | Tanggung jawab | Kelas |
 |----------------|-------|
@@ -55,21 +60,29 @@ penyimpanan sekaligus. Kini dipecah:
 | Aturan bisnis | `service/*` |
 | Tampilan | `ui/*` |
 | Konfigurasi koneksi | `config/DatabaseConfig` |
-| Notifikasi perubahan | `service/DataChangeNotifier` |
+| Notifikasi perubahan | `service/DataChangeNotifier` (terikat pada Swing untuk penjadwalan listener) |
 
-Setiap kelas punya satu alasan untuk berubah.
+Pemisahan ini memperjelas batas tanggung jawab, tetapi tidak membuktikan bahwa
+setiap kelas hanya punya satu alasan untuk berubah. Contohnya, `FormLoginDaftar`
+menangani tiga alur akun (login, daftar, reset password) dan `PicoTheme`
+menggabungkan banyak pembentuk komponen/styling. Penilaian rinci ada di
+[`solid-review.md`](./solid-review.md).
 
 ### O — Open/Closed Principle
-- Transisi status pesanan dipusatkan pada enum `StatusPesanan` (`next()`,
-  `bisaDibatalkan()`, `tampilDiAntreanPenjual()`). Menambah status baru cukup
-  mengubah enum, **tanpa** menyentuh `if/switch` yang tersebar.
+- Aturan inti status pesanan dikumpulkan di enum `StatusPesanan` (`next()`,
+  `bisaDibatalkan()`, `tampilDiAntreanPenjual()`).
+- Penambahan status belum hanya membutuhkan perubahan enum: `StatusStepper`
+  memiliki daftar tahap dan pemetaan status tersendiri, dan beberapa UI masih
+  memeriksa nilai enum secara eksplisit.
 - Menambah sumber data baru (mis. REST API) cukup menambah implementasi
   repository baru; service & UI tidak berubah.
 
 ### L — Liskov Substitution Principle
 `InMemory*Repository` dan `Jdbc*Repository` mengimplementasikan interface yang
-sama dan dapat saling ditukar. `Main` dapat memilih salah satu tanpa mengubah
-service/UI — perilaku tetap sesuai kontrak.
+sama dan dirangkai lewat interface repository. `Main` dapat memilih salah satu
+tanpa mengubah konstruksi service/UI. Ini menunjukkan substitusi pada struktur,
+tetapi kesetaraan seluruh perilaku kedua implementasi belum dibuktikan dengan
+pengujian kontrak khusus.
 
 ### I — Interface Segregation Principle
 Interface repository dipecah per entitas: `ProfileRepository`,
@@ -82,6 +95,10 @@ bergantung pada interface yang benar-benar dipakainya.
   disuntikkan lewat constructor.
 - `AppContext` membawa service ke form, sehingga form tidak lagi mengakses
   penyimpanan global/statis seperti `PicoStore`.
+- Pengecualian: `DataChangeNotifier` mengimpor `SwingUtilities`; ini membuat
+  kode di package `service` bergantung pada detail framework UI. Form juga
+  menggunakan kelas service konkret melalui `AppContext`, bukan interface
+  service.
 
 ## 4. Repository: dua mode
 
