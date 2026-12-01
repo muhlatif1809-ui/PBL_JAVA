@@ -1,37 +1,23 @@
 package com.pico.ui;
 
-import com.pico.model.Kategori;
 import com.pico.model.MenuItem;
 import com.pico.model.Profile;
 import com.pico.model.Stand;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
-import java.awt.Insets;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.io.File;
 import java.util.List;
-import javax.swing.JCheckBox;
-import javax.swing.JComboBox;
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
-import javax.swing.JSplitPane;
 import javax.swing.JTable;
-import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
-import javax.swing.SpinnerNumberModel;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 
@@ -55,14 +41,6 @@ public class FormMenuPenjual extends JFrame {
 
     private DefaultTableModel tableModel;
     private JTable tblMenu;
-
-    private Integer selectedMenuId = null;
-    private JTextField txtNama;
-    private JComboBox<Kategori> cbKategori;
-    private JTextField txtHarga;
-    private JSpinner spStok;
-    private JCheckBox chkTersedia;
-    private JTextField txtFoto;
 
     public FormMenuPenjual(AppContext ctx, Profile penjual) {
         this.ctx = ctx;
@@ -89,12 +67,7 @@ public class FormMenuPenjual extends JFrame {
         kpiRow.add(PicoTheme.createStatCard("Status Operasional", lblKpiStatus, PicoTheme.SUCCESS));
         body.add(kpiRow, BorderLayout.NORTH);
 
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildTableCard(), buildFormCard());
-        split.setDividerLocation(630);
-        split.setResizeWeight(0.62);
-        split.setBorder(null);
-        split.setOpaque(false);
-        body.add(split, BorderLayout.CENTER);
+        body.add(buildTableCard(), BorderLayout.CENTER);
 
         add(body, BorderLayout.CENTER);
 
@@ -160,7 +133,27 @@ public class FormMenuPenjual extends JFrame {
 
     private JPanel buildTableCard() {
         PicoTheme.CardPanel card = new PicoTheme.CardPanel();
-        card.add(PicoTheme.sectionTitle("Daftar Menu Stand (Sinkron dengan Form 3 Pelanggan)"), BorderLayout.NORTH);
+        JPanel header = new JPanel(new BorderLayout(8, 8));
+        header.setOpaque(false);
+        header.add(PicoTheme.sectionTitle("Daftar Menu Stand (Sinkron dengan Form 3 Pelanggan)"),
+                BorderLayout.WEST);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        PicoTheme.ModernButton btnTambah = PicoTheme.primaryButton("+ Tambah Menu");
+        btnTambah.addActionListener(e -> tambahMenu());
+        PicoTheme.ModernButton btnEdit = PicoTheme.secondaryButton("Edit Menu");
+        btnEdit.addActionListener(e -> editMenu());
+        PicoTheme.ModernButton btnToggle = PicoTheme.warningButton("Toggle Tersedia");
+        btnToggle.addActionListener(e -> toggleMenuTersedia());
+        PicoTheme.ModernButton btnHapus = PicoTheme.dangerButton("Hapus Menu");
+        btnHapus.addActionListener(e -> hapusMenu());
+        actions.add(btnTambah);
+        actions.add(btnEdit);
+        actions.add(btnToggle);
+        actions.add(btnHapus);
+        header.add(actions, BorderLayout.EAST);
+        card.add(header, BorderLayout.NORTH);
 
         tableModel = new DefaultTableModel(
                 new Object[]{"ID", "Nama Menu", "Kategori", "Harga", "Stok", "Tersedia"}, 0) {
@@ -175,119 +168,11 @@ public class FormMenuPenjual extends JFrame {
         tblMenu.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tblMenu.getColumnModel().getColumn(0).setPreferredWidth(42);
         tblMenu.getColumnModel().getColumn(5).setCellRenderer(PicoTheme.statusBadgeRenderer());
-        tblMenu.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                isiFormDariTabel();
-            }
-        });
 
         JScrollPane sp = new JScrollPane(tblMenu);
         PicoTheme.styleScrollPane(sp);
         card.add(sp, BorderLayout.CENTER);
         return card;
-    }
-
-    private JPanel buildFormCard() {
-        PicoTheme.CardPanel card = new PicoTheme.CardPanel();
-        card.add(PicoTheme.sectionTitle("Input & Edit Data Menu"), BorderLayout.NORTH);
-
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setOpaque(false);
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.insets = new Insets(6, 4, 6, 4);
-        gc.fill = GridBagConstraints.HORIZONTAL;
-
-        txtNama = new JTextField(16);
-        PicoTheme.styleField(txtNama);
-
-        cbKategori = new JComboBox<>();
-        for (Kategori k : ctx.getMenuService().getAllKategori()) {
-            cbKategori.addItem(k);
-        }
-        PicoTheme.styleCombo(cbKategori);
-
-        txtHarga = new JTextField(16);
-        PicoTheme.styleField(txtHarga);
-
-        spStok = new JSpinner(new SpinnerNumberModel(10, 0, 999, 1));
-        PicoTheme.styleSpinner(spStok);
-
-        chkTersedia = new JCheckBox("Tersedia untuk dipesan", true);
-        chkTersedia.setOpaque(false);
-        chkTersedia.setForeground(Color.WHITE);
-        chkTersedia.setFont(PicoTheme.FONT_BODY);
-
-        txtFoto = new JTextField(10);
-        txtFoto.setEditable(false);
-        PicoTheme.styleField(txtFoto);
-        PicoTheme.ModernButton btnFoto = PicoTheme.secondaryButton("Pilih...");
-        btnFoto.addActionListener(e -> {
-            JFileChooser fc = new JFileChooser();
-            if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-                File f = fc.getSelectedFile();
-                txtFoto.setText(f.getName());
-            }
-        });
-        JPanel fotoPanel = new JPanel(new BorderLayout(6, 0));
-        fotoPanel.setOpaque(false);
-        fotoPanel.add(txtFoto, BorderLayout.CENTER);
-        fotoPanel.add(btnFoto, BorderLayout.EAST);
-
-        addRow(form, gc, 0, "Nama Menu:", txtNama);
-        addRow(form, gc, 1, "Kategori:", cbKategori);
-        addRow(form, gc, 2, "Harga (Rp):", txtHarga);
-        addRow(form, gc, 3, "Stok:", spStok);
-        addRow(form, gc, 4, "Foto Menu:", fotoPanel);
-        addRow(form, gc, 5, "Status:", chkTersedia);
-
-        JPanel btnPanel1 = new JPanel(new GridLayout(1, 2, 8, 0));
-        btnPanel1.setOpaque(false);
-        PicoTheme.ModernButton btnTambah = PicoTheme.primaryButton("+ Tambah Baru");
-        btnTambah.addActionListener(e -> tambahMenu());
-        PicoTheme.ModernButton btnSimpan = PicoTheme.secondaryButton("Simpan Edit");
-        btnSimpan.addActionListener(e -> simpanEditMenu());
-        btnPanel1.add(btnTambah);
-        btnPanel1.add(btnSimpan);
-
-        JPanel btnPanel2 = new JPanel(new GridLayout(1, 3, 6, 0));
-        btnPanel2.setOpaque(false);
-        PicoTheme.ModernButton btnToggleMenu = PicoTheme.warningButton("Toggle");
-        btnToggleMenu.addActionListener(e -> toggleMenuTersedia());
-        PicoTheme.ModernButton btnHapus = PicoTheme.dangerButton("Hapus");
-        btnHapus.addActionListener(e -> hapusMenu());
-        PicoTheme.ModernButton btnReset = PicoTheme.secondaryButton("Reset");
-        btnReset.addActionListener(e -> resetForm());
-        btnPanel2.add(btnToggleMenu);
-        btnPanel2.add(btnHapus);
-        btnPanel2.add(btnReset);
-
-        gc.gridx = 0;
-        gc.gridwidth = 2;
-        gc.gridy = 6;
-        gc.insets = new Insets(14, 4, 6, 4);
-        form.add(btnPanel1, gc);
-
-        gc.gridy = 7;
-        gc.insets = new Insets(4, 4, 4, 4);
-        form.add(btnPanel2, gc);
-
-        card.add(form, BorderLayout.CENTER);
-        card.setPreferredSize(new Dimension(380, 440));
-        return card;
-    }
-
-    private void addRow(JPanel p, GridBagConstraints gc, int row, String label, Component comp) {
-        JLabel lbl = new JLabel(label);
-        lbl.setFont(PicoTheme.FONT_BOLD);
-        lbl.setForeground(Color.WHITE);
-        gc.gridwidth = 1;
-        gc.gridy = row;
-        gc.gridx = 0;
-        gc.weightx = 0.34;
-        p.add(lbl, gc);
-        gc.gridx = 1;
-        gc.weightx = 0.66;
-        p.add(comp, gc);
     }
 
     private void refreshData() {
@@ -334,99 +219,71 @@ public class FormMenuPenjual extends JFrame {
         ctx.getMenuService().toggleStandBuka(standId);
     }
 
-    private void isiFormDariTabel() {
-        int row = tblMenu.getSelectedRow();
-        if (row < 0) {
-            return;
-        }
-        int id = (int) tableModel.getValueAt(row, 0);
-        MenuItem m = ctx.getMenuService().getMenuById(id);
-        if (m == null) {
-            return;
-        }
-        selectedMenuId = m.getId();
-        txtNama.setText(m.getNama());
-        txtHarga.setText(String.valueOf(m.getHarga()));
-        spStok.setValue(m.getStok());
-        chkTersedia.setSelected(m.isTersedia());
-        txtFoto.setText(m.getFotoPath());
-        for (int i = 0; i < cbKategori.getItemCount(); i++) {
-            if (cbKategori.getItemAt(i).getId() == m.getKategoriId()) {
-                cbKategori.setSelectedIndex(i);
-                break;
-            }
-        }
-    }
-
     private void tambahMenu() {
-        int harga = parseHarga();
-        if (harga < 0 || txtNama.getText().trim().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Nama menu dan harga valid wajib diisi.",
-                    "Validasi", JOptionPane.WARNING_MESSAGE);
-            return;
+        MenuItemFormDialog dialog = new MenuItemFormDialog(
+                this, standId, ctx.getMenuService().getAllKategori(), null);
+        dialog.setVisible(true);
+        MenuItem menu = dialog.getMenuItem();
+        if (menu != null) {
+            ctx.getMenuService().tambahMenu(standId, menu.getKategoriId(), menu.getNama(),
+                    menu.getHarga(), menu.getStok(), menu.isTersedia(), menu.getFotoPath());
         }
-        Kategori kat = (Kategori) cbKategori.getSelectedItem();
-        ctx.getMenuService().tambahMenu(standId, kat.getId(), txtNama.getText(), harga,
-                (int) spStok.getValue(), chkTersedia.isSelected(), txtFoto.getText());
-        resetForm();
     }
 
-    private void simpanEditMenu() {
-        if (selectedMenuId == null) {
-            JOptionPane.showMessageDialog(this, "Pilih salah satu menu di tabel terlebih dahulu.",
-                    "Info", JOptionPane.INFORMATION_MESSAGE);
+    private void editMenu() {
+        MenuItem selected = getSelectedMenu();
+        if (selected == null) {
+            JOptionPane.showMessageDialog(this, "Pilih menu yang ingin diedit terlebih dahulu.",
+                    "Menu belum dipilih", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        int harga = parseHarga();
-        if (harga < 0 || txtNama.getText().trim().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Nama menu dan harga valid wajib diisi.",
-                    "Validasi", JOptionPane.WARNING_MESSAGE);
+
+        MenuItemFormDialog dialog = new MenuItemFormDialog(
+                this, standId, ctx.getMenuService().getAllKategori(), selected);
+        dialog.setVisible(true);
+        if (dialog.isDeleteRequested()) {
+            ctx.getMenuService().hapusMenu(selected.getId());
             return;
         }
-        Kategori kat = (Kategori) cbKategori.getSelectedItem();
-        ctx.getMenuService().updateMenu(selectedMenuId, kat.getId(), txtNama.getText(), harga,
-                (int) spStok.getValue(), chkTersedia.isSelected(), txtFoto.getText());
-        resetForm();
+        MenuItem updated = dialog.getMenuItem();
+        if (updated != null) {
+            ctx.getMenuService().updateMenu(selected.getId(), updated.getKategoriId(),
+                    updated.getNama(), updated.getHarga(), updated.getStok(),
+                    updated.isTersedia(), updated.getFotoPath());
+        }
     }
 
     private void toggleMenuTersedia() {
-        if (selectedMenuId == null) {
+        MenuItem selected = getSelectedMenu();
+        if (selected == null) {
             JOptionPane.showMessageDialog(this, "Pilih menu di tabel terlebih dahulu.");
             return;
         }
-        ctx.getMenuService().toggleMenuTersedia(selectedMenuId);
+        ctx.getMenuService().toggleMenuTersedia(selected.getId());
     }
 
     private void hapusMenu() {
-        if (selectedMenuId == null) {
-            JOptionPane.showMessageDialog(this, "Pilih menu di tabel terlebih dahulu.");
+        MenuItem selected = getSelectedMenu();
+        if (selected == null) {
+            JOptionPane.showMessageDialog(this, "Pilih menu yang ingin dihapus terlebih dahulu.",
+                    "Menu belum dipilih", JOptionPane.WARNING_MESSAGE);
             return;
         }
         int ok = JOptionPane.showConfirmDialog(this,
-                "Hapus menu ini? Tindakan ini tidak bisa dibatalkan.",
+                "Hapus menu \"" + selected.getNama() + "\"? Tindakan ini tidak bisa dibatalkan.",
                 "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION);
         if (ok == JOptionPane.YES_OPTION) {
-            ctx.getMenuService().hapusMenu(selectedMenuId);
-            resetForm();
+            ctx.getMenuService().hapusMenu(selected.getId());
         }
     }
 
-    private void resetForm() {
-        selectedMenuId = null;
-        txtNama.setText("");
-        txtHarga.setText("");
-        spStok.setValue(10);
-        chkTersedia.setSelected(true);
-        txtFoto.setText("");
-        tblMenu.clearSelection();
-    }
-
-    private int parseHarga() {
-        try {
-            int val = Integer.parseInt(txtHarga.getText().trim());
-            return val >= 0 ? val : -1;
-        } catch (NumberFormatException ex) {
-            return -1;
+    private MenuItem getSelectedMenu() {
+        int selectedRow = tblMenu.getSelectedRow();
+        if (selectedRow < 0) {
+            return null;
         }
+        int modelRow = tblMenu.convertRowIndexToModel(selectedRow);
+        int menuId = (Integer) tableModel.getValueAt(modelRow, 0);
+        return ctx.getMenuService().getMenuById(menuId);
     }
 }
