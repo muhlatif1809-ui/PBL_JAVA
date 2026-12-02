@@ -63,8 +63,12 @@ public class MenuService {
 
     public void tambahMenu(int standId, int kategoriId, String nama, int harga,
                            int stok, boolean tersedia, String fotoPath) {
+        String fotoClean = fotoPath == null ? "" : fotoPath.trim();
+        if (!fotoClean.isEmpty() && !AuthService.isImageFileName(fotoClean)) {
+            throw new IllegalArgumentException("Foto menu wajib berformat gambar (.jpg, .jpeg, .png, atau .webp).");
+        }
         MenuItem m = new MenuItem(0, standId, kategoriId, nama.trim(), harga, stok,
-                tersedia, fotoPath == null ? "" : fotoPath);
+                tersedia, fotoClean);
         menuRepository.saveMenu(m);
         notifier.notifyChange();
     }
@@ -75,13 +79,17 @@ public class MenuService {
         if (m == null) {
             return;
         }
+        String fotoClean = fotoPath == null ? "" : fotoPath.trim();
+        if (!fotoClean.isEmpty() && !AuthService.isImageFileName(fotoClean)) {
+            throw new IllegalArgumentException("Foto menu wajib berformat gambar (.jpg, .jpeg, .png, atau .webp).");
+        }
         m.setKategoriId(kategoriId);
         m.setNama(nama.trim());
         m.setHarga(harga);
         m.setStok(stok);
         m.setTersedia(tersedia);
-        if (fotoPath != null && !fotoPath.isEmpty()) {
-            m.setFotoPath(fotoPath);
+        if (!fotoClean.isEmpty()) {
+            m.setFotoPath(fotoClean);
         }
         menuRepository.updateMenu(m);
         notifier.notifyChange();

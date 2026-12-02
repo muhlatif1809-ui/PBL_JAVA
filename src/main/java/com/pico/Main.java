@@ -68,7 +68,7 @@ public class Main {
 
     private static AppContext wire(ProfileRepository profileRepo, StandRepository standRepo,
                                    MenuRepository menuRepo, PesananRepository pesananRepo) {
-        DataChangeNotifier notifier = new DataChangeNotifier();
+        DataChangeNotifier notifier = new DataChangeNotifier(SwingUtilities::invokeLater);
         AuthService authService = new AuthService(profileRepo, notifier);
         MenuService menuService = new MenuService(menuRepo, standRepo, notifier);
         PesananService pesananService = new PesananService(pesananRepo, menuRepo, standRepo, notifier);

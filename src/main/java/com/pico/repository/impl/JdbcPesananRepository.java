@@ -150,6 +150,14 @@ public class JdbcPesananRepository implements PesananRepository {
                     }
                 }
             }
+            if (pesanan.getKode() == null || pesanan.getKode().isEmpty()) {
+                pesanan.setKode(String.format("PICO-%04d", pesanan.getId()));
+                try (PreparedStatement psKode = c.prepareStatement("UPDATE pesanan SET kode = ? WHERE id = ?")) {
+                    psKode.setString(1, pesanan.getKode());
+                    psKode.setInt(2, pesanan.getId());
+                    psKode.executeUpdate();
+                }
+            }
             try (PreparedStatement ps = c.prepareStatement(sqlItem)) {
                 for (CartItem ci : pesanan.getItems()) {
                     ps.setInt(1, pesanan.getId());

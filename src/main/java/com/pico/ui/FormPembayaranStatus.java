@@ -16,7 +16,6 @@ import java.awt.event.WindowEvent;
 import java.io.File;
 import java.util.List;
 import javax.swing.BorderFactory;
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -325,10 +324,8 @@ public class FormPembayaranStatus extends JFrame {
     }
 
     private void pilihBukti() {
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("Pilih Gambar Bukti Pembayaran QRIS");
-        if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File f = fc.getSelectedFile();
+        File f = PicoTheme.chooseImageFile(this, "Pilih Gambar Bukti Pembayaran QRIS");
+        if (f != null) {
             txtBuktiPath.setText(f.getName());
         }
     }
@@ -343,10 +340,15 @@ public class FormPembayaranStatus extends JFrame {
                     "Validasi", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        ctx.getPesananService().uploadBuktiQris(selectedPesananId, bukti);
-        JOptionPane.showMessageDialog(this,
-                "Bukti pembayaran berhasil dikirim!\nPesanan sekarang masuk ke antrean Form 5 (Penjual).",
-                "Berhasil", JOptionPane.INFORMATION_MESSAGE);
-        refreshData();
+        try {
+            ctx.getPesananService().uploadBuktiQris(selectedPesananId, bukti);
+            JOptionPane.showMessageDialog(this,
+                    "Bukti pembayaran berhasil dikirim!\nPesanan sekarang masuk ke antrean Form 5 (Penjual).",
+                    "Berhasil", JOptionPane.INFORMATION_MESSAGE);
+            refreshData();
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Validasi Bukti Pembayaran", JOptionPane.WARNING_MESSAGE);
+        }
     }
 }

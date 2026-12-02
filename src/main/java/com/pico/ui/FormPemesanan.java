@@ -30,7 +30,10 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -44,6 +47,7 @@ public class FormPemesanan extends JFrame {
     private final Runnable refreshListener = this::refreshCatalog;
 
     private JTextField txtCari;
+    private Timer searchDebounceTimer;
     private JPanel catalogGrid;
     private JScrollPane catalogScroll;
     private int selectedMenuId = -1;
@@ -85,6 +89,9 @@ public class FormPemesanan extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent e) {
+                if (searchDebounceTimer != null) {
+                    searchDebounceTimer.stop();
+                }
                 ctx.getNotifier().removeChangeListener(refreshListener);
             }
         });
@@ -149,9 +156,33 @@ public class FormPemesanan extends JFrame {
         searchBar.setOpaque(false);
         txtCari = new JTextField();
         PicoTheme.styleField(txtCari);
-        txtCari.addActionListener(e -> refreshCatalog());
+        searchDebounceTimer = new Timer(180, e -> refreshCatalog());
+        searchDebounceTimer.setRepeats(false);
+        txtCari.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                searchDebounceTimer.restart();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                searchDebounceTimer.restart();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                searchDebounceTimer.restart();
+            }
+        });
+        txtCari.addActionListener(e -> {
+            searchDebounceTimer.stop();
+            refreshCatalog();
+        });
         PicoTheme.ModernButton btnCari = PicoTheme.navyButton("Cari");
-        btnCari.addActionListener(e -> refreshCatalog());
+        btnCari.addActionListener(e -> {
+            searchDebounceTimer.stop();
+            refreshCatalog();
+        });
         JLabel lblCari = PicoTheme.microLabel("CARI STAND / MENU");
         searchBar.add(lblCari, BorderLayout.WEST);
         searchBar.add(txtCari, BorderLayout.CENTER);

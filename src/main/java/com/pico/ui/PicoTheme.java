@@ -18,11 +18,15 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
+import java.io.File;
+import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
@@ -32,8 +36,13 @@ import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.border.AbstractBorder;
 import javax.swing.border.EmptyBorder;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
+import javax.swing.text.AbstractDocument;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DocumentFilter;
 
 /**
  * Tema & komponen UI modern PICO (Deep Navy, Warm Amber/Orange, Cream Canvas & Floating White Card).
@@ -530,6 +539,87 @@ public class PicoTheme {
 
     public static void stylePasswordField(JPasswordField field) {
         styleField(field);
+    }
+
+    /** Membatasi JTextField agar hanya dapat menerima karakter angka (0-9) hingga panjang maksimal tertentu. */
+    public static void applyDigitsOnly(JTextField field, int maxLength) {
+        if (!(field.getDocument() instanceof AbstractDocument)) {
+            return;
+        }
+        ((AbstractDocument) field.getDocument()).setDocumentFilter(new DocumentFilter() {
+            @Override
+            public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
+                    throws BadLocationException {
+                if (string == null) {
+                    return;
+                }
+                String digits = extractDigits(string);
+                int allowed = maxLength - fb.getDocument().getLength();
+                if (allowed > 0 && !digits.isEmpty()) {
+                    super.insertString(fb, offset,
+                            digits.substring(0, Math.min(digits.length(), allowed)), attr);
+                }
+            }
+
+            @Override
+            public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
+                    throws BadLocationException {
+                String digits = text == null ? "" : extractDigits(text);
+                int currentLen = fb.getDocument().getLength() - length;
+                int allowed = maxLength - currentLen;
+                if (allowed < 0) {
+                    return;
+                }
+                String clipped = digits.substring(0, Math.min(digits.length(), allowed));
+                if (!clipped.isEmpty() || (text == null || text.isEmpty())) {
+                    super.replace(fb, offset, length, clipped, attrs);
+                }
+            }
+
+            private String extractDigits(String input) {
+                StringBuilder sb = new StringBuilder(input.length());
+                for (int i = 0; i < input.length(); i++) {
+                    char c = input.charAt(i);
+                    if (c >= '0' && c <= '9') {
+                        sb.append(c);
+                    }
+                }
+                return sb.toString();
+            }
+        });
+    }
+
+    /** Membuka dialog pemilihan berkas yang hanya mengizinkan format file gambar (.jpg, .jpeg, .png, .webp). */
+    public static File chooseImageFile(Component parent, String dialogTitle) {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle(dialogTitle);
+        fc.setAcceptAllFileFilterUsed(false);
+        FileNameExtensionFilter imageFilter = new FileNameExtensionFilter(
+                "File Gambar (*.jpg, *.jpeg, *.png, *.webp)",
+                "jpg", "jpeg", "png", "webp");
+        fc.setFileFilter(imageFilter);
+
+        if (fc.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) {
+            return null;
+        }
+        File selected = fc.getSelectedFile();
+        if (selected == null || !selected.isFile() || !hasImageExtension(selected.getName())) {
+            JOptionPane.showMessageDialog(parent,
+                    "File yang dipilih tidak valid.\nHarap pilih file gambar berformat .jpg, .jpeg, .png, atau .webp.",
+                    "Format File Tidak Didukung", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        return selected;
+    }
+
+    private static boolean hasImageExtension(String fileName) {
+        String lower = fileName.toLowerCase(Locale.ROOT);
+        int dot = lower.lastIndexOf('.');
+        if (dot <= 0 || dot == lower.length() - 1) {
+            return false;
+        }
+        String ext = lower.substring(dot + 1);
+        return "jpg".equals(ext) || "jpeg".equals(ext) || "png".equals(ext) || "webp".equals(ext);
     }
 
     public static void styleCombo(JComboBox<?> cb) {

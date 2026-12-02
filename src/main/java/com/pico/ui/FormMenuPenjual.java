@@ -11,15 +11,21 @@ import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
+import java.util.regex.Pattern;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.RowFilter;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
 
 /**
  * FORM 2: Manajemen Menu & Status Stand Penjual (Tema Biru Modern).
@@ -40,6 +46,8 @@ public class FormMenuPenjual extends JFrame {
     private JLabel lblKpiStatus = new JLabel("BUKA");
 
     private DefaultTableModel tableModel;
+    private TableRowSorter<DefaultTableModel> rowSorter;
+    private JTextField txtCariMenu;
     private JTable tblMenu;
 
     public FormMenuPenjual(AppContext ctx, Profile penjual) {
@@ -140,6 +148,9 @@ public class FormMenuPenjual extends JFrame {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
+        txtCariMenu = new JTextField(14);
+        PicoTheme.styleField(txtCariMenu);
+        txtCariMenu.setToolTipText("Ketik untuk mencari menu secara langsung");
         PicoTheme.ModernButton btnTambah = PicoTheme.primaryButton("+ Tambah Menu");
         btnTambah.addActionListener(e -> tambahMenu());
         PicoTheme.ModernButton btnEdit = PicoTheme.secondaryButton("Edit Menu");
@@ -148,6 +159,8 @@ public class FormMenuPenjual extends JFrame {
         btnToggle.addActionListener(e -> toggleMenuTersedia());
         PicoTheme.ModernButton btnHapus = PicoTheme.dangerButton("Hapus Menu");
         btnHapus.addActionListener(e -> hapusMenu());
+        actions.add(PicoTheme.microLabel("CARI:"));
+        actions.add(txtCariMenu);
         actions.add(btnTambah);
         actions.add(btnEdit);
         actions.add(btnToggle);
@@ -164,6 +177,24 @@ public class FormMenuPenjual extends JFrame {
         };
 
         tblMenu = new JTable(tableModel);
+        rowSorter = new TableRowSorter<>(tableModel);
+        tblMenu.setRowSorter(rowSorter);
+        txtCariMenu.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                filterTabelMenu();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                filterTabelMenu();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                filterTabelMenu();
+            }
+        });
         PicoTheme.styleTable(tblMenu);
         tblMenu.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tblMenu.getColumnModel().getColumn(0).setPreferredWidth(42);
@@ -219,14 +250,28 @@ public class FormMenuPenjual extends JFrame {
         ctx.getMenuService().toggleStandBuka(standId);
     }
 
+    private void filterTabelMenu() {
+        String keyword = txtCariMenu == null ? "" : txtCariMenu.getText().trim();
+        if (keyword.isEmpty()) {
+            rowSorter.setRowFilter(null);
+        } else {
+            rowSorter.setRowFilter(RowFilter.regexFilter("(?i)" + Pattern.quote(keyword)));
+        }
+    }
+
     private void tambahMenu() {
         MenuItemFormDialog dialog = new MenuItemFormDialog(
                 this, standId, ctx.getMenuService().getAllKategori(), null);
         dialog.setVisible(true);
         MenuItem menu = dialog.getMenuItem();
         if (menu != null) {
-            ctx.getMenuService().tambahMenu(standId, menu.getKategoriId(), menu.getNama(),
-                    menu.getHarga(), menu.getStok(), menu.isTersedia(), menu.getFotoPath());
+            try {
+                ctx.getMenuService().tambahMenu(standId, menu.getKategoriId(), menu.getNama(),
+                        menu.getHarga(), menu.getStok(), menu.isTersedia(), menu.getFotoPath());
+            } catch (IllegalArgumentException | IllegalStateException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(),
+                        "Gagal Menambah Menu", JOptionPane.WARNING_MESSAGE);
+            }
         }
     }
 
@@ -241,15 +286,20 @@ public class FormMenuPenjual extends JFrame {
         MenuItemFormDialog dialog = new MenuItemFormDialog(
                 this, standId, ctx.getMenuService().getAllKategori(), selected);
         dialog.setVisible(true);
-        if (dialog.isDeleteRequested()) {
-            ctx.getMenuService().hapusMenu(selected.getId());
-            return;
-        }
-        MenuItem updated = dialog.getMenuItem();
-        if (updated != null) {
-            ctx.getMenuService().updateMenu(selected.getId(), updated.getKategoriId(),
-                    updated.getNama(), updated.getHarga(), updated.getStok(),
-                    updated.isTersedia(), updated.getFotoPath());
+        try {
+            if (dialog.isDeleteRequested()) {
+                ctx.getMenuService().hapusMenu(selected.getId());
+                return;
+            }
+            MenuItem updated = dialog.getMenuItem();
+            if (updated != null) {
+                ctx.getMenuService().updateMenu(selected.getId(), updated.getKategoriId(),
+                        updated.getNama(), updated.getHarga(), updated.getStok(),
+                        updated.isTersedia(), updated.getFotoPath());
+            }
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Peringatan Menu", JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -273,7 +323,12 @@ public class FormMenuPenjual extends JFrame {
                 "Hapus menu \"" + selected.getNama() + "\"? Tindakan ini tidak bisa dibatalkan.",
                 "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION);
         if (ok == JOptionPane.YES_OPTION) {
-            ctx.getMenuService().hapusMenu(selected.getId());
+            try {
+                ctx.getMenuService().hapusMenu(selected.getId());
+            } catch (IllegalStateException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(),
+                        "Tidak Dapat Menghapus Menu", JOptionPane.WARNING_MESSAGE);
+            }
         }
     }
 

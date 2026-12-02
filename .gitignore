@@ -1,0 +1,17 @@
+# Maven build output
+target/
+
+# Kredensial database lokal tiap anggota tim (jangan di-commit ke GitHub)
+db.properties
+
+# Konfigurasi IDE lokal
+.vscode/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+
+# File sistem operasi
+.DS_Store
+Thumbs.db

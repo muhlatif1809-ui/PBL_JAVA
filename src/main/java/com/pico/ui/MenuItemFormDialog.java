@@ -13,7 +13,6 @@ import java.util.List;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -64,6 +63,7 @@ final class MenuItemFormDialog extends JDialog {
     private void initializeFields() {
         PicoTheme.styleField(txtNama);
         PicoTheme.styleField(txtHarga);
+        PicoTheme.applyDigitsOnly(txtHarga, 9);
         PicoTheme.styleField(txtFoto);
         txtFoto.setEditable(false);
         PicoTheme.styleCombo(cbKategori);
@@ -158,9 +158,8 @@ final class MenuItemFormDialog extends JDialog {
     }
 
     private void choosePhoto() {
-        JFileChooser chooser = new JFileChooser();
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File selectedFile = chooser.getSelectedFile();
+        File selectedFile = PicoTheme.chooseImageFile(this, "Pilih Foto Menu");
+        if (selectedFile != null) {
             txtFoto.setText(selectedFile.getName());
         }
     }

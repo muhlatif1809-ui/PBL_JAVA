@@ -23,7 +23,6 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -66,6 +65,8 @@ public class FormLoginDaftar extends JFrame {
     // Daftar state
     private JRadioButton rbPolinema;
     private JRadioButton rbUmum;
+    private JPanel polinemaSection;
+    private JTextField txtDaftarNim;
     private JTextField txtKtmPath;
     private JButton btnPilihKtm;
     private JTextField txtDaftarNama;
@@ -398,10 +399,22 @@ public class FormLoginDaftar extends JFrame {
         gc.insets = new Insets(0, 0, 10, 0);
         panel.add(statusPanel, gc);
 
-        // Foto KTM
-        gc.gridy = row++;
-        gc.insets = new Insets(0, 0, 4, 0);
-        panel.add(PicoTheme.microLabel("FOTO KTM"), gc);
+        // Seksi khusus Mahasiswa Polinema (NIM + Foto KTM) — disembunyikan otomatis saat pilih Umum
+        polinemaSection = new JPanel(new GridBagLayout());
+        polinemaSection.setOpaque(false);
+        GridBagConstraints pgc = new GridBagConstraints();
+        pgc.gridx = 0;
+        pgc.weightx = 1.0;
+        pgc.fill = GridBagConstraints.HORIZONTAL;
+        int pRow = 0;
+
+        txtDaftarNim = createStyledField();
+        PicoTheme.applyDigitsOnly(txtDaftarNim, 15);
+        pRow = addStackedField(polinemaSection, pgc, pRow, "NIM MAHASISWA (HANYA ANGKA)", txtDaftarNim);
+
+        pgc.gridy = pRow++;
+        pgc.insets = new Insets(0, 0, 4, 0);
+        polinemaSection.add(PicoTheme.microLabel("FOTO KTM"), pgc);
 
         txtKtmPath = new JTextField();
         txtKtmPath.setEditable(false);
@@ -414,19 +427,31 @@ public class FormLoginDaftar extends JFrame {
         ktmPanel.add(txtKtmPath, BorderLayout.CENTER);
         ktmPanel.add(btnPilihKtm, BorderLayout.EAST);
 
-        rbPolinema.addActionListener(e -> btnPilihKtm.setEnabled(true));
+        pgc.gridy = pRow;
+        pgc.insets = new Insets(0, 0, 10, 0);
+        polinemaSection.add(ktmPanel, pgc);
+
+        rbPolinema.addActionListener(e -> {
+            polinemaSection.setVisible(true);
+            panel.revalidate();
+            panel.repaint();
+        });
         rbUmum.addActionListener(e -> {
-            btnPilihKtm.setEnabled(false);
+            polinemaSection.setVisible(false);
+            txtDaftarNim.setText("");
             txtKtmPath.setText("");
+            panel.revalidate();
+            panel.repaint();
         });
 
         gc.gridy = row++;
-        gc.insets = new Insets(0, 0, 10, 0);
-        panel.add(ktmPanel, gc);
+        gc.insets = new Insets(0, 0, 0, 0);
+        panel.add(polinemaSection, gc);
 
         txtDaftarNama = createStyledField();
         txtDaftarUser = createStyledField();
         txtDaftarHp = createStyledField();
+        PicoTheme.applyDigitsOnly(txtDaftarHp, 15);
         txtDaftarEmail = createStyledField();
         txtDaftarPass = createStyledPasswordField();
         txtDaftarKonf = createStyledPasswordField();
@@ -483,6 +508,7 @@ public class FormLoginDaftar extends JFrame {
 
         txtLupaUser = createStyledField();
         txtLupaHp = createStyledField();
+        PicoTheme.applyDigitsOnly(txtLupaHp, 15);
         txtLupaPassBaru = createStyledPasswordField();
         txtLupaKonf = createStyledPasswordField();
 
@@ -613,10 +639,8 @@ public class FormLoginDaftar extends JFrame {
     }
 
     private void pilihFileKtm() {
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("Pilih Foto KTM Polinema");
-        if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File f = fc.getSelectedFile();
+        File f = PicoTheme.chooseImageFile(this, "Pilih Foto KTM Polinema");
+        if (f != null) {
             txtKtmPath.setText(f.getName());
         }
     }
@@ -626,60 +650,82 @@ public class FormLoginDaftar extends JFrame {
         String user = txtUserLogin.getText();
         String pass = new String(txtPassLogin.getPassword());
 
-        Profile profile = ctx.getAuthService().login(user, pass, role);
-        if (profile == null) {
-            JOptionPane.showMessageDialog(this,
-                    "Login gagal. Cek kembali role, username/email/NIM, dan password.",
-                    "Gagal Masuk", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
+        try {
+            Profile profile = ctx.getAuthService().login(user, pass, role);
+            if (profile == null) {
+                JOptionPane.showMessageDialog(this,
+                        "Login gagal. Cek kembali role, username/email/NIM, dan password.",
+                        "Gagal Masuk", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
 
-        if (profile.isPenjual()) {
-            new FormMenuPenjual(ctx, profile).setVisible(true);
-        } else {
-            new FormPemesanan(ctx, profile).setVisible(true);
+            if (profile.isPenjual()) {
+                new FormMenuPenjual(ctx, profile).setVisible(true);
+            } else {
+                new FormPemesanan(ctx, profile).setVisible(true);
+            }
+            dispose();
+        } catch (RuntimeException ex) {
+            tampilkanErrorSistem("Gagal memproses login", ex);
         }
-        dispose();
     }
 
     private void prosesDaftar() {
         String status = rbPolinema.isSelected() ? "polinema" : "umum";
-        String err = ctx.getAuthService().daftarPelanggan(
-                status,
-                txtKtmPath.getText(),
-                txtDaftarNama.getText(),
-                txtDaftarUser.getText(),
-                txtDaftarHp.getText(),
-                txtDaftarEmail.getText(),
-                new String(txtDaftarPass.getPassword()),
-                new String(txtDaftarKonf.getPassword()));
+        try {
+            String err = ctx.getAuthService().daftarPelanggan(
+                    status,
+                    txtDaftarNim.getText(),
+                    txtKtmPath.getText(),
+                    txtDaftarNama.getText(),
+                    txtDaftarUser.getText(),
+                    txtDaftarHp.getText(),
+                    txtDaftarEmail.getText(),
+                    new String(txtDaftarPass.getPassword()),
+                    new String(txtDaftarKonf.getPassword()));
 
-        if (err != null) {
-            JOptionPane.showMessageDialog(this, err, "Validasi Pendaftaran", JOptionPane.WARNING_MESSAGE);
-            return;
+            if (err != null) {
+                JOptionPane.showMessageDialog(this, err, "Validasi Pendaftaran", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            JOptionPane.showMessageDialog(this,
+                    "Pendaftaran berhasil! Silakan login menggunakan username, email, atau NIM yang baru dibuat.",
+                    "Berhasil", JOptionPane.INFORMATION_MESSAGE);
+            txtUserLogin.setText(txtDaftarUser.getText().trim());
+            selectRoleLogin("pelanggan");
+            selectTab(CARD_LOGIN);
+        } catch (RuntimeException ex) {
+            tampilkanErrorSistem("Gagal menyimpan pendaftaran", ex);
         }
-
-        JOptionPane.showMessageDialog(this,
-                "Pendaftaran berhasil! Silakan login menggunakan username yang baru dibuat.",
-                "Berhasil", JOptionPane.INFORMATION_MESSAGE);
-        txtUserLogin.setText(txtDaftarUser.getText().trim());
-        selectRoleLogin("pelanggan");
-        selectTab(CARD_LOGIN);
     }
 
     private void prosesResetPassword() {
-        String err = ctx.getAuthService().resetPassword(
-                txtLupaUser.getText(),
-                txtLupaHp.getText(),
-                new String(txtLupaPassBaru.getPassword()),
-                new String(txtLupaKonf.getPassword()),
-                selectedRoleLupa);
-        if (err != null) {
-            JOptionPane.showMessageDialog(this, err, "Gagal Reset", JOptionPane.WARNING_MESSAGE);
-            return;
+        try {
+            String err = ctx.getAuthService().resetPassword(
+                    txtLupaUser.getText(),
+                    txtLupaHp.getText(),
+                    new String(txtLupaPassBaru.getPassword()),
+                    new String(txtLupaKonf.getPassword()),
+                    selectedRoleLupa);
+            if (err != null) {
+                JOptionPane.showMessageDialog(this, err, "Gagal Reset", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            JOptionPane.showMessageDialog(this, "Password berhasil diubah. Silakan login kembali.",
+                    "Berhasil", JOptionPane.INFORMATION_MESSAGE);
+            selectTab(CARD_LOGIN);
+        } catch (RuntimeException ex) {
+            tampilkanErrorSistem("Gagal mereset password", ex);
         }
-        JOptionPane.showMessageDialog(this, "Password berhasil diubah. Silakan login kembali.",
-                "Berhasil", JOptionPane.INFORMATION_MESSAGE);
-        selectTab(CARD_LOGIN);
+    }
+
+    private void tampilkanErrorSistem(String judul, RuntimeException ex) {
+        String detail = ex.getCause() != null && ex.getCause().getMessage() != null
+                ? ex.getCause().getMessage()
+                : ex.getMessage();
+        JOptionPane.showMessageDialog(this,
+                judul + ":\n" + detail,
+                "Kesalahan Koneksi / Database", JOptionPane.ERROR_MESSAGE);
     }
 }

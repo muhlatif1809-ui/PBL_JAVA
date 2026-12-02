@@ -98,6 +98,19 @@ public class InMemoryProfileRepository implements ProfileRepository {
     }
 
     @Override
+    public boolean existsByNim(String nim) {
+        if (nim == null || nim.trim().isEmpty()) {
+            return false;
+        }
+        for (Profile p : profiles) {
+            if (p.getNim() != null && !p.getNim().isEmpty() && p.getNim().equalsIgnoreCase(nim.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
     public List<Profile> findAll() {
         return new ArrayList<>(profiles);
     }

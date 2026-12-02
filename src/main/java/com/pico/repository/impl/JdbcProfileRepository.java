@@ -59,8 +59,8 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public Profile findByUsernameOrEmailOrNim(String key, String role) {
-        String sql = "SELECT * FROM profiles WHERE role = ?::role_type AND "
-                + "(LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) OR nim = ?)";
+        String sql = "SELECT * FROM profiles WHERE LOWER(role::text) = LOWER(?) AND "
+                + "(LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) OR (nim <> '' AND LOWER(nim) = LOWER(?)))";
         try (Connection c = config.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, role);
@@ -77,8 +77,8 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public Profile findByCredentials(String key, String password, String role) {
-        String sql = "SELECT * FROM profiles WHERE role = ?::role_type AND password = ? AND "
-                + "(LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) OR nim = ?)";
+        String sql = "SELECT * FROM profiles WHERE LOWER(role::text) = LOWER(?) AND password = ? AND "
+                + "(LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) OR (nim <> '' AND LOWER(nim) = LOWER(?)))";
         try (Connection c = config.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, role);
@@ -96,8 +96,8 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public Profile findByKeyAndNoHp(String key, String noHp, String role) {
-        String sql = "SELECT * FROM profiles WHERE role = ?::role_type AND no_hp = ? AND "
-                + "(LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) OR nim = ?)";
+        String sql = "SELECT * FROM profiles WHERE LOWER(role::text) = LOWER(?) AND no_hp = ? AND "
+                + "(LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) OR (nim <> '' AND LOWER(nim) = LOWER(?)))";
         try (Connection c = config.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, role);
@@ -121,6 +121,23 @@ public class JdbcProfileRepository implements ProfileRepository {
     @Override
     public boolean existsByEmail(String email) {
         return exists("email", email);
+    }
+
+    @Override
+    public boolean existsByNim(String nim) {
+        if (nim == null || nim.trim().isEmpty()) {
+            return false;
+        }
+        String sql = "SELECT 1 FROM profiles WHERE nim <> '' AND LOWER(nim) = LOWER(?) LIMIT 1";
+        try (Connection c = config.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, nim.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Gagal cek keberadaan NIM: " + e.getMessage(), e);
+        }
     }
 
     private boolean exists(String column, String value) {

@@ -161,6 +161,11 @@ public class JdbcMenuRepository implements MenuRepository {
             ps.setInt(1, menuId);
             ps.executeUpdate();
         } catch (SQLException e) {
+            if ("23503".equals(e.getSQLState())) {
+                throw new IllegalStateException(
+                        "Menu tidak dapat dihapus karena sudah tercatat pada riwayat pesanan.\n"
+                                + "Silakan gunakan tombol 'Toggle Tersedia' untuk menonaktifkan menu.");
+            }
             throw new RuntimeException("Gagal menghapus menu: " + e.getMessage(), e);
         }
     }

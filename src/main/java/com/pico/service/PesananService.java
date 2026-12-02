@@ -77,16 +77,17 @@ public class PesananService {
         p.setItems(copied);
 
         Pesanan saved = pesananRepository.save(p);
-        if (saved.getKode() == null || saved.getKode().isEmpty()) {
-            saved.setKode(String.format("PICO-%04d", saved.getId()));
-            pesananRepository.updateStatusDanBukti(saved.getId(), null, "");
-        }
         notifier.notifyChange();
         return saved;
     }
 
     /** Mengunggah bukti bayar; status berubah dari BELUM_BAYAR ke MENUNGGU. */
     public void uploadBuktiQris(int pesananId, String buktiPath) {
+        String buktiClean = buktiPath == null ? "" : buktiPath.trim();
+        if (buktiClean.isEmpty() || !AuthService.isImageFileName(buktiClean)) {
+            throw new IllegalArgumentException(
+                    "Bukti pembayaran wajib berupa file gambar (.jpg, .jpeg, .png, atau .webp).");
+        }
         Pesanan p = pesananRepository.findById(pesananId);
         if (p == null) {
             return;
@@ -95,7 +96,7 @@ public class PesananService {
         if (StatusPesanan.fromKode(status) == StatusPesanan.BELUM_BAYAR) {
             status = StatusPesanan.MENUNGGU.getKode();
         }
-        pesananRepository.updateStatusDanBukti(pesananId, status, buktiPath);
+        pesananRepository.updateStatusDanBukti(pesananId, status, buktiClean);
         notifier.notifyChange();
     }
 
@@ -107,8 +108,7 @@ public class PesananService {
         }
         StatusPesanan lama = StatusPesanan.fromKode(p.getStatus());
         StatusPesanan baru = StatusPesanan.fromKode(statusBaru);
-        if (baru == StatusPesanan.BATAL && lama != StatusPesanan.BATAL
-                && lama != StatusPesanan.SELESAI) {
+        if (baru == StatusPesanan.BATAL && lama.bisaDibatalkan()) {
             for (CartItem ci : p.getItems()) {
                 menuRepository.adjustStok(ci.getMenuId(), ci.getQty());
             }

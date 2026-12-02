@@ -24,6 +24,8 @@ public interface ProfileRepository {
 
     boolean existsByEmail(String email);
 
+    boolean existsByNim(String nim);
+
     List<Profile> findAll();
 
     /** Menyimpan profil baru; mengembalikan profil dengan id yang sudah terisi. */

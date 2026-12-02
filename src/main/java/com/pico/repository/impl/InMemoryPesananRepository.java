@@ -58,6 +58,9 @@ public class InMemoryPesananRepository implements PesananRepository {
     @Override
     public Pesanan save(Pesanan pesanan) {
         pesanan.setId(nextId++);
+        if (pesanan.getKode() == null || pesanan.getKode().isEmpty()) {
+            pesanan.setKode(String.format("PICO-%04d", pesanan.getId()));
+        }
         List<CartItem> copied = new ArrayList<>();
         for (CartItem ci : pesanan.getItems()) {
             copied.add(new CartItem(ci.getMenuId(), ci.getStandId(), ci.getNamaMenu(),
