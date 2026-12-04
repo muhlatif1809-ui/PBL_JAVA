@@ -4,6 +4,7 @@ import com.pico.model.Kategori;
 import com.pico.model.MenuItem;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -36,7 +37,7 @@ final class MenuItemFormDialog extends JDialog {
 
     MenuItemFormDialog(FormMenuPenjual owner, int standId, List<Kategori> categories,
                        MenuItem originalMenu) {
-        super(owner, originalMenu == null ? "Tambah Menu" : "Edit Menu", true);
+        super(owner, originalMenu == null ? "Tambah Makanan" : "Edit Makanan", true);
         this.standId = standId;
         this.originalMenu = originalMenu;
 
@@ -47,7 +48,10 @@ final class MenuItemFormDialog extends JDialog {
         buildContent();
 
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        setSize(470, originalMenu == null ? 420 : 470);
+        pack();
+        Dimension packedSize = getSize();
+        setSize(Math.max(500, packedSize.width), packedSize.height);
+        setMinimumSize(getSize());
         setResizable(false);
         setLocationRelativeTo(owner);
     }
@@ -96,8 +100,14 @@ final class MenuItemFormDialog extends JDialog {
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         JLabel title = PicoTheme.sectionTitle(
-                originalMenu == null ? "Tambah Menu" : "Edit Menu");
-        header.add(title, BorderLayout.CENTER);
+                originalMenu == null ? "Tambah Makanan" : "Edit Makanan");
+        JLabel hint = new JLabel(originalMenu == null
+                ? "Isi detail makanan agar pelanggan bisa menemukannya."
+                : "Perbarui informasi makanan yang dijual di stand.");
+        hint.setFont(PicoTheme.FONT_BODY);
+        hint.setForeground(PicoTheme.TEXT_MUTED);
+        header.add(title, BorderLayout.NORTH);
+        header.add(hint, BorderLayout.SOUTH);
 
         JPanel fields = new JPanel(new GridBagLayout());
         fields.setBackground(PicoTheme.BG_CARD);
@@ -107,7 +117,7 @@ final class MenuItemFormDialog extends JDialog {
         gc.fill = GridBagConstraints.HORIZONTAL;
         gc.weightx = 0.35;
 
-        addField(fields, gc, 0, "Nama menu", txtNama);
+        addField(fields, gc, 0, "Nama makanan", txtNama);
         addField(fields, gc, 1, "Harga (Rp)", txtHarga);
         addField(fields, gc, 2, "Kategori", cbKategori);
         addField(fields, gc, 3, "Stok", spStok);
@@ -134,7 +144,7 @@ final class MenuItemFormDialog extends JDialog {
         }
 
         PicoTheme.ModernButton save = PicoTheme.primaryButton(
-                originalMenu == null ? "Simpan Menu" : "Simpan Perubahan");
+                originalMenu == null ? "Simpan Makanan" : "Simpan Perubahan");
         save.addActionListener(event -> saveMenu());
         actions.add(save);
 
@@ -169,7 +179,12 @@ final class MenuItemFormDialog extends JDialog {
         String priceText = txtHarga.getText().trim();
         Kategori category = (Kategori) cbKategori.getSelectedItem();
         if (name.isEmpty() || priceText.isEmpty() || category == null) {
-            showValidationError("Nama, harga, dan kategori menu wajib diisi.");
+            showValidationError("Nama makanan, harga, dan kategori wajib diisi.");
+            return;
+        }
+        if (name.length() > 100) {
+            showValidationError("Nama makanan maksimal 100 karakter.");
+            txtNama.requestFocusInWindow();
             return;
         }
 

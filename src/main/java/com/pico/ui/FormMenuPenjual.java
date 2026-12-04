@@ -6,8 +6,10 @@ import com.pico.model.Stand;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
@@ -49,6 +51,9 @@ public class FormMenuPenjual extends JFrame {
     private TableRowSorter<DefaultTableModel> rowSorter;
     private JTextField txtCariMenu;
     private JTable tblMenu;
+    private PicoTheme.ModernButton btnEditMenu;
+    private PicoTheme.ModernButton btnToggleMenu;
+    private PicoTheme.ModernButton btnHapusMenu;
 
     public FormMenuPenjual(AppContext ctx, Profile penjual) {
         this.ctx = ctx;
@@ -57,7 +62,8 @@ public class FormMenuPenjual extends JFrame {
 
         setTitle("PICO - Form 2: Manajemen Menu & Stand (" + penjual.getNama() + ")");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setSize(1060, 640);
+        setSize(1120, 700);
+        setMinimumSize(new Dimension(980, 640));
         setLocationRelativeTo(null);
         getContentPane().setBackground(PicoTheme.BG_WINDOW);
         setLayout(new BorderLayout(0, 0));
@@ -141,35 +147,56 @@ public class FormMenuPenjual extends JFrame {
 
     private JPanel buildTableCard() {
         PicoTheme.CardPanel card = new PicoTheme.CardPanel();
-        JPanel header = new JPanel(new BorderLayout(8, 8));
+        JPanel header = new JPanel(new BorderLayout(8, 12));
         header.setOpaque(false);
-        header.add(PicoTheme.sectionTitle("Daftar Menu Stand (Sinkron dengan Form 3 Pelanggan)"),
-                BorderLayout.WEST);
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actions.setOpaque(false);
+        JPanel title = new JPanel(new BorderLayout(2, 4));
+        title.setOpaque(false);
+        title.add(PicoTheme.sectionTitle("Daftar Makanan Stand"), BorderLayout.NORTH);
+        JLabel hint = new JLabel("Menu di sini akan tampil di katalog pelanggan saat tersedia.");
+        hint.setFont(PicoTheme.FONT_BODY);
+        hint.setForeground(PicoTheme.TEXT_MUTED);
+        title.add(hint, BorderLayout.CENTER);
+
+        JPanel toolbar = new JPanel(new BorderLayout(8, 8));
+        toolbar.setOpaque(false);
+        JPanel search = new JPanel(new BorderLayout(8, 0));
+        search.setOpaque(false);
         txtCariMenu = new JTextField(14);
         PicoTheme.styleField(txtCariMenu);
         txtCariMenu.setToolTipText("Ketik untuk mencari menu secara langsung");
-        PicoTheme.ModernButton btnTambah = PicoTheme.primaryButton("+ Tambah Menu");
+        txtCariMenu.setPreferredSize(new Dimension(190, 38));
+        search.add(PicoTheme.microLabel("CARI"), BorderLayout.WEST);
+        search.add(txtCariMenu, BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        PicoTheme.ModernButton btnTambah = PicoTheme.primaryButton("+ Tambah Makanan");
+        btnTambah.setMargin(new Insets(7, 12, 7, 12));
         btnTambah.addActionListener(e -> tambahMenu());
-        PicoTheme.ModernButton btnEdit = PicoTheme.secondaryButton("Edit Menu");
-        btnEdit.addActionListener(e -> editMenu());
-        PicoTheme.ModernButton btnToggle = PicoTheme.warningButton("Toggle Tersedia");
-        btnToggle.addActionListener(e -> toggleMenuTersedia());
-        PicoTheme.ModernButton btnHapus = PicoTheme.dangerButton("Hapus Menu");
-        btnHapus.addActionListener(e -> hapusMenu());
-        actions.add(PicoTheme.microLabel("CARI:"));
-        actions.add(txtCariMenu);
+        btnEditMenu = PicoTheme.secondaryButton("Edit");
+        btnEditMenu.setMargin(new Insets(7, 12, 7, 12));
+        btnEditMenu.addActionListener(e -> editMenu());
+        btnToggleMenu = PicoTheme.warningButton("Ubah Status");
+        btnToggleMenu.setMargin(new Insets(7, 12, 7, 12));
+        btnToggleMenu.addActionListener(e -> toggleMenuTersedia());
+        btnHapusMenu = PicoTheme.dangerButton("Hapus");
+        btnHapusMenu.setMargin(new Insets(7, 12, 7, 12));
+        btnHapusMenu.addActionListener(e -> hapusMenu());
         actions.add(btnTambah);
-        actions.add(btnEdit);
-        actions.add(btnToggle);
-        actions.add(btnHapus);
-        header.add(actions, BorderLayout.EAST);
+        actions.add(btnEditMenu);
+        actions.add(btnToggleMenu);
+        actions.add(btnHapusMenu);
+        toolbar.add(search, BorderLayout.NORTH);
+        toolbar.add(actions, BorderLayout.SOUTH);
+
+        header.add(title, BorderLayout.NORTH);
+        header.add(toolbar, BorderLayout.SOUTH);
         card.add(header, BorderLayout.NORTH);
+        updateMenuActionState();
 
         tableModel = new DefaultTableModel(
-                new Object[]{"ID", "Nama Menu", "Kategori", "Harga", "Stok", "Tersedia"}, 0) {
+                new Object[]{"ID", "Nama Makanan", "Kategori", "Harga", "Stok", "Tersedia"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -177,6 +204,11 @@ public class FormMenuPenjual extends JFrame {
         };
 
         tblMenu = new JTable(tableModel);
+        tblMenu.getSelectionModel().addListSelectionListener(event -> {
+            if (!event.getValueIsAdjusting()) {
+                updateMenuActionState();
+            }
+        });
         rowSorter = new TableRowSorter<>(tableModel);
         tblMenu.setRowSorter(rowSorter);
         txtCariMenu.getDocument().addDocumentListener(new DocumentListener() {
@@ -198,6 +230,8 @@ public class FormMenuPenjual extends JFrame {
         PicoTheme.styleTable(tblMenu);
         tblMenu.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tblMenu.getColumnModel().getColumn(0).setPreferredWidth(42);
+        tblMenu.getColumnModel().getColumn(1).setPreferredWidth(240);
+        tblMenu.getColumnModel().getColumn(2).setPreferredWidth(150);
         tblMenu.getColumnModel().getColumn(5).setCellRenderer(PicoTheme.statusBadgeRenderer());
 
         JScrollPane sp = new JScrollPane(tblMenu);
@@ -235,6 +269,20 @@ public class FormMenuPenjual extends JFrame {
         }
         lblKpiMenu.setText(String.valueOf(list.size()));
         lblKpiStok.setText(String.valueOf(totalStok));
+        updateMenuActionState();
+    }
+
+    private void updateMenuActionState() {
+        boolean hasSelection = tblMenu != null && tblMenu.getSelectedRow() >= 0;
+        if (btnEditMenu != null) {
+            btnEditMenu.setEnabled(hasSelection);
+        }
+        if (btnToggleMenu != null) {
+            btnToggleMenu.setEnabled(hasSelection);
+        }
+        if (btnHapusMenu != null) {
+            btnHapusMenu.setEnabled(hasSelection);
+        }
     }
 
     private void toggleStand() {
