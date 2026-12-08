@@ -203,6 +203,7 @@ public class FormMenuPenjual extends JFrame {
             }
         };
 
+        // Live Search tabel penjual: TableRowSorter + DocumentListener menyaring baris otomatis saat mengetik
         tblMenu = new JTable(tableModel);
         tblMenu.getSelectionModel().addListSelectionListener(event -> {
             if (!event.getValueIsAdjusting()) {

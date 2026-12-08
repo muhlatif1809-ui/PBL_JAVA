@@ -12,10 +12,15 @@ import java.util.regex.Pattern;
  */
 public class AuthService {
 
-    private static final Pattern EMAIL_PATTERN =
-            Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
-    private static final Pattern PHONE_PATTERN = Pattern.compile("^\\d{10,15}$");
-    private static final Pattern NIM_PATTERN   = Pattern.compile("^\\d{8,15}$");
+    // Regex validasi input:
+    // - EMAIL_PATTERN : wajib ada teks + '@' + domain + '.' + ekstensi min. 2 huruf
+    // (.com, .ac.id, dll)
+    // - PHONE_PATTERN : standar nomor HP Indonesia -> diawali '+628' diikuti 8–12
+    // digit angka
+    // - NIM_PATTERN : wajib murni angka 12 digit
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^\\+628\\d{8,12}$");
+    private static final Pattern NIM_PATTERN = Pattern.compile("^\\d{12}$"); // nanti tamah
 
     private final ProfileRepository profileRepository;
     private final DataChangeNotifier notifier;
@@ -23,6 +28,57 @@ public class AuthService {
     public AuthService(ProfileRepository profileRepository, DataChangeNotifier notifier) {
         this.profileRepository = profileRepository;
         this.notifier = notifier;
+    }
+
+    /** Memeriksa apakah format alamat email valid (memiliki @ dan domain). */
+    public static boolean isValidEmail(String email) {
+        return email != null && EMAIL_PATTERN.matcher(email.trim()).matches();
+    }
+
+    /**
+     * Menormalkan input nomor HP (08xxx, 8xxx, 628xxx, +628xxx, atau +6208xxx)
+     * menjadi format standar Indonesia (+62...).
+     */
+    public static String normalizeIndonesianPhone(String rawPhone) {
+        if (rawPhone == null) {
+            return "";
+        }
+        String digits = rawPhone.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) {
+            return "";
+        }
+        if (digits.startsWith("62")) {
+            digits = digits.substring(2);
+        }
+        while (digits.startsWith("0")) {
+            digits = digits.substring(1);
+        }
+        return digits.isEmpty() ? "" : "+62" + digits;
+    }
+
+    /**
+     * Mengubah format +628xxx menjadi 08xxx untuk kompatibilitas akun lama di
+     * database.
+     */
+    public static String toLocalPhone(String normalizedPhone) {
+        if (normalizedPhone != null && normalizedPhone.startsWith("+62")) {
+            return "0" + normalizedPhone.substring(3);
+        }
+        return normalizedPhone == null ? "" : normalizedPhone;
+    }
+
+    /**
+     * Memeriksa apakah nomor handphone memenuhi standar Indonesia (+628 diikuti
+     * 8–12 digit).
+     */
+    public static boolean isValidPhone(String noHp) {
+        String normalized = normalizeIndonesianPhone(noHp);
+        return PHONE_PATTERN.matcher(normalized).matches();
+    }
+
+    /** Memeriksa apakah NIM hanya berisi angka 12 digit. */
+    public static boolean isValidNim(String nim) {
+        return nim != null && NIM_PATTERN.matcher(nim.trim()).matches();
     }
 
     /** Memeriksa apakah nama/path berkas memiliki ekstensi gambar yang didukung. */
@@ -54,7 +110,7 @@ public class AuthService {
 
     /** Overload kompatibilitas tanpa parameter NIM eksplisit. */
     public String daftarPelanggan(String statusAkun, String ktmFile, String nama, String username,
-                                  String noHp, String email, String password, String konfirmasi) {
+            String noHp, String email, String password, String konfirmasi) {
         return daftarPelanggan(statusAkun, "", ktmFile, nama, username, noHp, email, password, konfirmasi);
     }
 
@@ -63,8 +119,8 @@ public class AuthService {
      * Mengembalikan null bila berhasil, atau pesan kesalahan validasi.
      */
     public String daftarPelanggan(String statusAkun, String nim, String ktmFile, String nama,
-                                  String username, String noHp, String email,
-                                  String password, String konfirmasi) {
+            String username, String noHp, String email,
+            String password, String konfirmasi) {
         String namaClean = nama == null ? "" : nama.trim();
         String userClean = username == null ? "" : username.trim();
         String hpClean = noHp == null ? "" : noHp.trim();
@@ -80,8 +136,8 @@ public class AuthService {
             if (nimClean.isEmpty()) {
                 return "Mahasiswa Polinema wajib mengisi NIM.";
             }
-            if (!NIM_PATTERN.matcher(nimClean).matches()) {
-                return "Format NIM tidak valid (hanya angka, 8–15 digit).";
+            if (!isValidNim(nimClean)) {
+                return "Format NIM tidak valid (hanya angka, 12 digit).";
             }
             if (ktmClean.isEmpty()) {
                 return "Mahasiswa Polinema wajib melampirkan foto KTM.";
@@ -94,11 +150,15 @@ public class AuthService {
             ktmClean = "";
         }
 
-        if (!PHONE_PATTERN.matcher(hpClean).matches()) {
-            return "Nomor handphone hanya boleh berisi angka (10–15 digit).";
+        String hpNormalized = normalizeIndonesianPhone(hpClean);
+        if (!isValidPhone(hpNormalized)) {
+            if (!hpNormalized.startsWith("+628")) {
+                return "Nomor handphone Indonesia wajib diawali angka 8 setelah +62 (contoh: +6281234567890).";
+            }
+            return "Panjang nomor handphone tidak valid (9–13 digit setelah +62).";
         }
-        if (!EMAIL_PATTERN.matcher(emailClean).matches()) {
-            return "Format email tidak valid (contoh: nama@student.polinema.ac.id).";
+        if (!isValidEmail(emailClean)) {
+            return "Format email tidak valid (contoh: nama@gmail.com).";
         }
         if (password == null || password.length() < 6) {
             return "Password minimal 6 karakter.";
@@ -116,7 +176,7 @@ public class AuthService {
             return "NIM sudah terdaftar.";
         }
 
-        Profile p = new Profile(0, namaClean, userClean, emailClean, hpClean, nimClean,
+        Profile p = new Profile(0, namaClean, userClean, emailClean, hpNormalized, nimClean,
                 "pelanggan", isPolinema ? "polinema" : "umum", ktmClean, password, null);
         profileRepository.save(p);
         notifier.notifyChange();
@@ -128,14 +188,15 @@ public class AuthService {
      * Mengembalikan null bila berhasil, atau pesan kesalahan.
      */
     public String resetPassword(String userOrEmail, String noHp, String passwordBaru,
-                                String konfirmasi, String role) {
+            String konfirmasi, String role) {
         String keyClean = userOrEmail == null ? "" : userOrEmail.trim();
         String hpClean = noHp == null ? "" : noHp.trim();
         if (keyClean.isEmpty() || hpClean.isEmpty()) {
             return "Username/email/NIM dan No. HP wajib diisi.";
         }
-        if (!PHONE_PATTERN.matcher(hpClean).matches()) {
-            return "Nomor HP terdaftar hanya boleh berisi angka (10–15 digit).";
+        String hpNormalized = normalizeIndonesianPhone(hpClean);
+        if (!isValidPhone(hpNormalized)) {
+            return "Nomor HP terdaftar wajib format Indonesia (+628 diikuti 8–12 digit).";
         }
         if (passwordBaru == null || passwordBaru.length() < 6) {
             return "Password baru minimal 6 karakter.";
@@ -143,7 +204,11 @@ public class AuthService {
         if (!passwordBaru.equals(konfirmasi)) {
             return "Konfirmasi password tidak cocok.";
         }
-        Profile p = profileRepository.findByKeyAndNoHp(keyClean, hpClean, role);
+        Profile p = profileRepository.findByKeyAndNoHp(keyClean, hpNormalized, role);
+        if (p == null) {
+            // Kompatibilitas mundur untuk akun dummy lama yang masih tersimpan dengan awalan 08...
+            p = profileRepository.findByKeyAndNoHp(keyClean, toLocalPhone(hpNormalized), role);
+        }
         if (p == null) {
             return "Akun dengan username/email/NIM dan No. HP tersebut tidak ditemukan.";
         }

@@ -156,16 +156,19 @@ public class FormPemesanan extends JFrame {
         searchBar.setOpaque(false);
         txtCari = new JTextField();
         PicoTheme.styleField(txtCari);
+        // Live Search: Timer debounce 180 ms + DocumentListener agar katalog langsung tersaring tanpa tekan Enter
         searchDebounceTimer = new Timer(180, e -> refreshCatalog());
         searchDebounceTimer.setRepeats(false);
         txtCari.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
+                // Restart timer setiap ada huruf baru yang diketik
                 searchDebounceTimer.restart();
             }
 
             @Override
             public void removeUpdate(DocumentEvent e) {
+                // Restart timer setiap ada huruf yang dihapus
                 searchDebounceTimer.restart();
             }
 

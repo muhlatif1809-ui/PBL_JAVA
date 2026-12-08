@@ -30,7 +30,8 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 
 /**
- * FORM 4: Pembayaran QRIS & Pemantauan Status Pesanan Pelanggan (Tema PICO Navy-Cream-Amber).
+ * FORM 4: Pembayaran QRIS & Pemantauan Status Pesanan Pelanggan (Tema PICO
+ * Navy-Cream-Amber).
  */
 public class FormPembayaranStatus extends JFrame {
 
@@ -140,7 +141,7 @@ public class FormPembayaranStatus extends JFrame {
         card.add(PicoTheme.sectionTitle("Daftar Pesanan & Riwayat (Update Real-time dari Form 5)"), BorderLayout.NORTH);
 
         tableModel = new DefaultTableModel(
-                new Object[]{"ID", "Kode", "Stand", "Layanan", "Total", "Status"}, 0) {
+                new Object[] { "ID", "Kode", "Stand", "Layanan", "Total", "Status" }, 0) {
             @Override
             public boolean isCellEditable(int r, int c) {
                 return false;
@@ -247,7 +248,7 @@ public class FormPembayaranStatus extends JFrame {
         for (int i = 0; i < list.size(); i++) {
             Pesanan p = list.get(i);
             Stand s = ctx.getMenuService().getStandById(p.getStandId());
-            tableModel.addRow(new Object[]{
+            tableModel.addRow(new Object[] {
                     p.getId(),
                     p.getKode(),
                     s == null ? "-" : s.getNama(),
@@ -304,7 +305,8 @@ public class FormPembayaranStatus extends JFrame {
         sb.append("Stand        : ").append(s == null ? "-" : s.getNama()).append("\n");
         sb.append("Layanan      : ").append("dine_in".equals(p.getLayanan()) ? "Dine In" : "Take Away").append("\n");
         sb.append("Status       : ").append(StatusPesanan.fromKode(p.getStatus()).getLabel()).append("\n");
-        sb.append("Bukti Bayar  : ").append(p.getBuktiPath().isEmpty() ? "(belum diunggah)" : p.getBuktiPath()).append("\n");
+        sb.append("Bukti Bayar  : ").append(p.getBuktiPath().isEmpty() ? "(belum diunggah)" : p.getBuktiPath())
+                .append("\n");
         sb.append("----------------------------------------\n");
         for (CartItem ci : p.getItems()) {
             sb.append(String.format("%dx %-22s %s\n", ci.getQty(), ci.getNamaMenu(),
@@ -323,6 +325,7 @@ public class FormPembayaranStatus extends JFrame {
         txtBuktiPath.setText(p.getBuktiPath());
     }
 
+    // Event ActionListener tombol Pilih Bukti: hanya mengizinkan file gambar (.jpg/.jpeg/.png/.webp)
     private void pilihBukti() {
         File f = PicoTheme.chooseImageFile(this, "Pilih Gambar Bukti Pembayaran QRIS");
         if (f != null) {

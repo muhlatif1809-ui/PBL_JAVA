@@ -28,6 +28,7 @@ final class MenuItemFormDialog extends JDialog {
     private final MenuItem originalMenu;
     private final JTextField txtNama = new JTextField(22);
     private final JTextField txtHarga = new JTextField(22);
+    private final JLabel lblHargaHint = PicoTheme.validationHintLabel();
     private final JTextField txtFoto = new JTextField(22);
     private final JComboBox<Kategori> cbKategori = new JComboBox<>();
     private final JSpinner spStok = new JSpinner(new SpinnerNumberModel(10, 0, 999, 1));
@@ -67,7 +68,16 @@ final class MenuItemFormDialog extends JDialog {
     private void initializeFields() {
         PicoTheme.styleField(txtNama);
         PicoTheme.styleField(txtHarga);
-        PicoTheme.applyDigitsOnly(txtHarga, 9);
+        // Event Harga: tolak ketikan huruf/simbol (KeyAdapter) + pastikan nominal > 0 real-time (DocumentListener)
+        PicoTheme.attachNumericKeyEvent(txtHarga, 9, lblHargaHint,
+                "Harga hanya boleh berisi angka.");
+        PicoTheme.attachLiveValidation(txtHarga, value -> {
+            try {
+                return Integer.parseInt(value) > 0;
+            } catch (NumberFormatException ex) {
+                return false;
+            }
+        }, lblHargaHint, "Harga harus lebih dari 0.", "Format harga valid");
         PicoTheme.styleField(txtFoto);
         txtFoto.setEditable(false);
         PicoTheme.styleCombo(cbKategori);
@@ -118,7 +128,11 @@ final class MenuItemFormDialog extends JDialog {
         gc.weightx = 0.35;
 
         addField(fields, gc, 0, "Nama makanan", txtNama);
-        addField(fields, gc, 1, "Harga (Rp)", txtHarga);
+        JPanel hargaWrap = new JPanel(new BorderLayout(0, 2));
+        hargaWrap.setOpaque(false);
+        hargaWrap.add(txtHarga, BorderLayout.CENTER);
+        hargaWrap.add(lblHargaHint, BorderLayout.SOUTH);
+        addField(fields, gc, 1, "Harga (Rp)", hargaWrap);
         addField(fields, gc, 2, "Kategori", cbKategori);
         addField(fields, gc, 3, "Stok", spStok);
 

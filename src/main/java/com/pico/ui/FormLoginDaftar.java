@@ -1,6 +1,7 @@
 package com.pico.ui;
 
 import com.pico.model.Profile;
+import com.pico.service.AuthService;
 
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
@@ -23,6 +24,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -35,15 +37,18 @@ import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 
 /**
- * FORM 1: Login, Daftar Pelanggan, dan Lupa Password (Pelanggan, Penjual & Admin).
- * Desain mengikuti tampilan modern PICO: Split Navy-Cream Background, Ornamen Geometris,
- * Floating White Card, Segmented Tab Bar, Pil Role Selector, Focus-Glow Inputs, dan Demo Chips.
+ * FORM 1: Login, Daftar Pelanggan, dan Lupa Password (Pelanggan, Penjual &
+ * Admin).
+ * Desain mengikuti tampilan modern PICO: Split Navy-Cream Background, Ornamen
+ * Geometris,
+ * Floating White Card, Segmented Tab Bar, Pil Role Selector, Focus-Glow Inputs,
+ * dan Demo Chips.
  */
 public class FormLoginDaftar extends JFrame {
 
-    private static final String CARD_LOGIN  = "login";
+    private static final String CARD_LOGIN = "login";
     private static final String CARD_DAFTAR = "daftar";
-    private static final String CARD_LUPA   = "lupa";
+    private static final String CARD_LUPA = "lupa";
 
     private final AppContext ctx;
     private CardLayout cardLayout;
@@ -104,7 +109,10 @@ public class FormLoginDaftar extends JFrame {
         selectTab(CARD_LOGIN);
     }
 
-    /** Latar split: Deep Navy di bagian atas + ornamen lingkaran/cincin kanan atas, Cream di bagian bawah. */
+    /**
+     * Latar split: Deep Navy di bagian atas + ornamen lingkaran/cincin kanan atas,
+     * Cream di bagian bawah.
+     */
     private static class SplitHeroRootPanel extends JPanel {
         @Override
         protected void paintComponent(Graphics g) {
@@ -201,7 +209,10 @@ public class FormLoginDaftar extends JFrame {
         return sp;
     }
 
-    /** Bar tab tersegmentasi (Login | Daftar Pelanggan | Lupa Password) di dalam track krem. */
+    /**
+     * Bar tab tersegmentasi (Login | Daftar Pelanggan | Lupa Password) di dalam
+     * track krem.
+     */
     private JPanel buildSegmentedTabs() {
         JPanel track = new JPanel(new GridLayout(1, 3, 4, 0)) {
             @Override
@@ -399,7 +410,8 @@ public class FormLoginDaftar extends JFrame {
         gc.insets = new Insets(0, 0, 10, 0);
         panel.add(statusPanel, gc);
 
-        // Seksi khusus Mahasiswa Polinema (NIM + Foto KTM) — disembunyikan otomatis saat pilih Umum
+        // Seksi khusus Mahasiswa Polinema (NIM + Foto KTM) — disembunyikan otomatis
+        // saat pilih Umum
         polinemaSection = new JPanel(new GridBagLayout());
         polinemaSection.setOpaque(false);
         GridBagConstraints pgc = new GridBagConstraints();
@@ -408,9 +420,16 @@ public class FormLoginDaftar extends JFrame {
         pgc.fill = GridBagConstraints.HORIZONTAL;
         int pRow = 0;
 
+        // Event NIM: hanya terima angka (KeyAdapter) + cek panjang 12 digit real-time
+        // (DocumentListener)
         txtDaftarNim = createStyledField();
-        PicoTheme.applyDigitsOnly(txtDaftarNim, 15);
-        pRow = addStackedField(polinemaSection, pgc, pRow, "NIM MAHASISWA (HANYA ANGKA)", txtDaftarNim);
+        JLabel lblNimHint = PicoTheme.validationHintLabel();
+        PicoTheme.attachNumericKeyEvent(txtDaftarNim, 12, lblNimHint,
+                "NIM hanya boleh berisi angka.");
+        PicoTheme.attachLiveValidation(txtDaftarNim, AuthService::isValidNim, lblNimHint,
+                "NIM wajib 12 digit angka.", "Format NIM valid");
+        pRow = addStackedField(polinemaSection, pgc, pRow, "NIM MAHASISWA (HANYA ANGKA)",
+                txtDaftarNim, lblNimHint);
 
         pgc.gridy = pRow++;
         pgc.insets = new Insets(0, 0, 4, 0);
@@ -431,6 +450,8 @@ public class FormLoginDaftar extends JFrame {
         pgc.insets = new Insets(0, 0, 10, 0);
         polinemaSection.add(ktmPanel, pgc);
 
+        // Event ActionListener pada radio status: tampilkan NIM & KTM untuk Polinema,
+        // sembunyikan untuk Umum
         rbPolinema.addActionListener(e -> {
             polinemaSection.setVisible(true);
             panel.revalidate();
@@ -439,6 +460,7 @@ public class FormLoginDaftar extends JFrame {
         rbUmum.addActionListener(e -> {
             polinemaSection.setVisible(false);
             txtDaftarNim.setText("");
+            lblNimHint.setText(" ");
             txtKtmPath.setText("");
             panel.revalidate();
             panel.repaint();
@@ -450,16 +472,27 @@ public class FormLoginDaftar extends JFrame {
 
         txtDaftarNama = createStyledField();
         txtDaftarUser = createStyledField();
+        // Event No. HP Indonesia (+62 adaptif): 08xxx/628xxx otomatis -> 8xxx, angka 8
+        // tidak dikunci tapi terdeteksi live
         txtDaftarHp = createStyledField();
-        PicoTheme.applyDigitsOnly(txtDaftarHp, 15);
+        JLabel lblHpHint = PicoTheme.validationHintLabel();
+        PicoTheme.attachIndonesianPhoneEvent(txtDaftarHp, lblHpHint);
+
+        // Event Email: cek format '@' dan domain (misal .com / .ac.id) real-time saat
+        // mengetik
         txtDaftarEmail = createStyledField();
+        JLabel lblEmailHint = PicoTheme.validationHintLabel();
+        PicoTheme.attachLiveValidation(txtDaftarEmail, AuthService::isValidEmail, lblEmailHint,
+                "Format email belum valid (contoh: nama@gmail.com)", "Format email valid");
+
         txtDaftarPass = createStyledPasswordField();
         txtDaftarKonf = createStyledPasswordField();
 
         row = addStackedField(panel, gc, row, "NAMA LENGKAP", txtDaftarNama);
         row = addStackedField(panel, gc, row, "USERNAME", txtDaftarUser);
-        row = addStackedField(panel, gc, row, "NO. HANDPHONE", txtDaftarHp);
-        row = addStackedField(panel, gc, row, "EMAIL", txtDaftarEmail);
+        row = addStackedField(panel, gc, row, "NO. HANDPHONE (INDONESIA)",
+                PicoTheme.wrapPhonePrefixField(txtDaftarHp), lblHpHint);
+        row = addStackedField(panel, gc, row, "EMAIL", txtDaftarEmail, lblEmailHint);
         row = addStackedField(panel, gc, row, "PASSWORD (MIN. 6 KARAKTER)", txtDaftarPass);
         row = addStackedField(panel, gc, row, "KONFIRMASI PASSWORD", txtDaftarKonf);
 
@@ -508,12 +541,14 @@ public class FormLoginDaftar extends JFrame {
 
         txtLupaUser = createStyledField();
         txtLupaHp = createStyledField();
-        PicoTheme.applyDigitsOnly(txtLupaHp, 15);
+        JLabel lblLupaHpHint = PicoTheme.validationHintLabel();
+        PicoTheme.attachIndonesianPhoneEvent(txtLupaHp, lblLupaHpHint);
         txtLupaPassBaru = createStyledPasswordField();
         txtLupaKonf = createStyledPasswordField();
 
         row = addStackedField(panel, gc, row, "USERNAME / EMAIL / NIM", txtLupaUser);
-        row = addStackedField(panel, gc, row, "NO. HP TERDAFTAR", txtLupaHp);
+        row = addStackedField(panel, gc, row, "NO. HP TERDAFTAR (INDONESIA)",
+                PicoTheme.wrapPhonePrefixField(txtLupaHp), lblLupaHpHint);
         row = addStackedField(panel, gc, row, "PASSWORD BARU", txtLupaPassBaru);
         row = addStackedField(panel, gc, row, "KONFIRMASI PASSWORD BARU", txtLupaKonf);
 
@@ -554,18 +589,32 @@ public class FormLoginDaftar extends JFrame {
         return pf;
     }
 
-    private int addStackedField(JPanel panel, GridBagConstraints gc, int row, String label, JTextField field) {
+    private int addStackedField(JPanel panel, GridBagConstraints gc, int row, String label, JComponent field) {
+        return addStackedField(panel, gc, row, label, field, null);
+    }
+
+    private int addStackedField(JPanel panel, GridBagConstraints gc, int row, String label,
+            JComponent field, JLabel hintLabel) {
         gc.gridy = row++;
         gc.insets = new Insets(0, 0, 4, 0);
         panel.add(PicoTheme.microLabel(label), gc);
 
         gc.gridy = row++;
-        gc.insets = new Insets(0, 0, 10, 0);
+        gc.insets = new Insets(0, 0, hintLabel == null ? 10 : 2, 0);
         panel.add(field, gc);
+
+        if (hintLabel != null) {
+            gc.gridy = row++;
+            gc.insets = new Insets(0, 2, 8, 0);
+            panel.add(hintLabel, gc);
+        }
         return row;
     }
 
-    /** Tombol tab tersegmentasi: oranye solid saat aktif, transparan dengan teks abu-abu saat pasif. */
+    /**
+     * Tombol tab tersegmentasi: oranye solid saat aktif, transparan dengan teks
+     * abu-abu saat pasif.
+     */
     private static class TabButton extends JButton {
         private boolean active;
 
@@ -598,7 +647,10 @@ public class FormLoginDaftar extends JFrame {
         }
     }
 
-    /** Tombol pil pemilihan peran: Navy solid teks putih saat aktif, putih bergaris tepi saat pasif. */
+    /**
+     * Tombol pil pemilihan peran: Navy solid teks putih saat aktif, putih bergaris
+     * tepi saat pasif.
+     */
     private static class RolePillButton extends JButton {
         private boolean selectedRole;
 

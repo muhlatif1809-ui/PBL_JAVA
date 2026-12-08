@@ -14,17 +14,21 @@ import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.io.File;
 import java.util.Locale;
+import java.util.function.Predicate;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
+import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -36,74 +40,78 @@ import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.border.AbstractBorder;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.DefaultFormatter;
 import javax.swing.text.DocumentFilter;
 
 /**
- * Tema & komponen UI modern PICO (Deep Navy, Warm Amber/Orange, Cream Canvas & Floating White Card).
+ * Tema & komponen UI modern PICO (Deep Navy, Warm Amber/Orange, Cream Canvas &
+ * Floating White Card).
  * Murni presentasi (SRP): tidak mengandung logika bisnis.
  */
 public class PicoTheme {
 
     // ==================== PALET BRAND PICO ====================
     /** Latar utama hero header & pil peran aktif (Deep Navy). */
-    public static final Color NAVY            = new Color(0x14, 0x20, 0x47);
+    public static final Color NAVY = new Color(0x14, 0x20, 0x47);
     /** Navy pekat untuk teks utama & bayangan halus. */
-    public static final Color NAVY_DARK       = new Color(0x0E, 0x17, 0x35);
+    public static final Color NAVY_DARK = new Color(0x0E, 0x17, 0x35);
     /** Navy lebih terang untuk gradasi header & hover gelap. */
-    public static final Color NAVY_SOFT       = new Color(0x1F, 0x30, 0x64);
+    public static final Color NAVY_SOFT = new Color(0x1F, 0x30, 0x64);
     /** Aksen utama oranye amber (CTA, tab aktif, titik logo, fokus input). */
-    public static final Color ORANGE          = new Color(0xE8, 0x99, 0x40);
+    public static final Color ORANGE = new Color(0xE8, 0x99, 0x40);
     /** Oranye lebih gelap untuk efek hover & aksen teks harga. */
-    public static final Color ORANGE_DARK     = new Color(0xD4, 0x82, 0x2A);
+    public static final Color ORANGE_DARK = new Color(0xD4, 0x82, 0x2A);
     /** Kuning keemasan untuk teks eyebrow & cincin dekoratif. */
-    public static final Color GOLD            = new Color(0xF4, 0xB7, 0x5E);
+    public static final Color GOLD = new Color(0xF4, 0xB7, 0x5E);
     /** Latar kanvas bawah krem hangat (Warm Off-White). */
-    public static final Color BG_WINDOW       = new Color(0xEE, 0xEB, 0xE7);
+    public static final Color BG_WINDOW = new Color(0xEE, 0xEB, 0xE7);
     /** Permukaan kartu putih bersih. */
-    public static final Color BG_CARD         = new Color(0xFE, 0xFE, 0xFE);
+    public static final Color BG_CARD = new Color(0xFE, 0xFE, 0xFE);
     /** Permukaan lembut untuk input pasif & sub-panel. */
-    public static final Color SURFACE_MUTED   = new Color(0xFB, 0xFA, 0xF8);
+    public static final Color SURFACE_MUTED = new Color(0xFB, 0xFA, 0xF8);
     /** Latar track navigasi tab tersegmentasi. */
-    public static final Color TAB_TRACK       = new Color(0xEF, 0xED, 0xE2);
+    public static final Color TAB_TRACK = new Color(0xEF, 0xED, 0xE2);
     /** Latar chip akun demo (Soft Peach/Cream). */
-    public static final Color CHIP_BG         = new Color(0xFC, 0xF2, 0xE1);
+    public static final Color CHIP_BG = new Color(0xFC, 0xF2, 0xE1);
     /** Hover chip akun demo. */
-    public static final Color CHIP_HOVER      = new Color(0xF7, 0xE3, 0xC2);
+    public static final Color CHIP_HOVER = new Color(0xF7, 0xE3, 0xC2);
 
     // Konstanta kompatibilitas nama lama
-    public static final Color BLUE_DARK       = NAVY;
-    public static final Color BLUE_PRIMARY    = ORANGE;
-    public static final Color BLUE_ACCENT     = ORANGE;
-    public static final Color BLUE_LIGHT      = new Color(0xC7, 0xD2, 0xEC);
-    public static final Color BORDER_CARD     = new Color(0xE5, 0xE2, 0xDC);
-    public static final Color BORDER_INPUT    = new Color(0xD8, 0xD4, 0xCC);
-    public static final Color TEXT_PRIMARY    = new Color(0x14, 0x1F, 0x48);
-    public static final Color TEXT_ON_DARK    = Color.WHITE;
-    public static final Color TEXT_MUTED      = new Color(0x6B, 0x72, 0x80);
+    public static final Color BLUE_DARK = NAVY;
+    public static final Color BLUE_PRIMARY = ORANGE;
+    public static final Color BLUE_ACCENT = ORANGE;
+    public static final Color BLUE_LIGHT = new Color(0xC7, 0xD2, 0xEC);
+    public static final Color BORDER_CARD = new Color(0xE5, 0xE2, 0xDC);
+    public static final Color BORDER_INPUT = new Color(0xD8, 0xD4, 0xCC);
+    public static final Color TEXT_PRIMARY = new Color(0x14, 0x1F, 0x48);
+    public static final Color TEXT_ON_DARK = Color.WHITE;
+    public static final Color TEXT_MUTED = new Color(0x6B, 0x72, 0x80);
 
-    public static final Color SUCCESS         = new Color(0x05, 0x96, 0x69);
-    public static final Color SUCCESS_SOFT    = new Color(0xD1, 0xFA, 0xE5);
-    public static final Color WARNING         = new Color(0xB4, 0x53, 0x09);
-    public static final Color WARNING_SOFT    = new Color(0xFE, 0xF3, 0xC7);
-    public static final Color DANGER          = new Color(0xDC, 0x26, 0x26);
-    public static final Color DANGER_SOFT     = new Color(0xFE, 0xE2, 0xE2);
+    public static final Color SUCCESS = new Color(0x05, 0x96, 0x69);
+    public static final Color SUCCESS_SOFT = new Color(0xD1, 0xFA, 0xE5);
+    public static final Color WARNING = new Color(0xB4, 0x53, 0x09);
+    public static final Color WARNING_SOFT = new Color(0xFE, 0xF3, 0xC7);
+    public static final Color DANGER = new Color(0xDC, 0x26, 0x26);
+    public static final Color DANGER_SOFT = new Color(0xFE, 0xE2, 0xE2);
 
-    public static final String FONT_FAMILY    = "Segoe UI";
+    public static final String FONT_FAMILY = "Segoe UI";
 
-    public static final Font FONT_TITLE       = new Font(FONT_FAMILY, Font.BOLD, 20);
-    public static final Font FONT_SUBTITLE    = new Font(FONT_FAMILY, Font.PLAIN, 12);
-    public static final Font FONT_SECTION     = new Font(FONT_FAMILY, Font.BOLD, 14);
-    public static final Font FONT_MICRO       = new Font(FONT_FAMILY, Font.BOLD, 11);
-    public static final Font FONT_BODY        = new Font(FONT_FAMILY, Font.PLAIN, 13);
-    public static final Font FONT_BOLD        = new Font(FONT_FAMILY, Font.BOLD, 13);
-    public static final Font FONT_KPI_VAL     = new Font(FONT_FAMILY, Font.BOLD, 22);
-    public static final Font FONT_KPI_LBL     = new Font(FONT_FAMILY, Font.PLAIN, 11);
+    public static final Font FONT_TITLE = new Font(FONT_FAMILY, Font.BOLD, 20);
+    public static final Font FONT_SUBTITLE = new Font(FONT_FAMILY, Font.PLAIN, 12);
+    public static final Font FONT_SECTION = new Font(FONT_FAMILY, Font.BOLD, 14);
+    public static final Font FONT_MICRO = new Font(FONT_FAMILY, Font.BOLD, 13);
+    public static final Font FONT_BODY = new Font(FONT_FAMILY, Font.PLAIN, 13);
+    public static final Font FONT_BOLD = new Font(FONT_FAMILY, Font.BOLD, 13);
+    public static final Font FONT_KPI_VAL = new Font(FONT_FAMILY, Font.BOLD, 22);
+    public static final Font FONT_KPI_LBL = new Font(FONT_FAMILY, Font.PLAIN, 13);
 
     private PicoTheme() {
     }
@@ -114,7 +122,8 @@ public class PicoTheme {
     }
 
     /**
-     * Header Deep Navy dengan ornamen lingkaran oranye & cincin emas tumpang tindih di sudut kanan atas
+     * Header Deep Navy dengan ornamen lingkaran oranye & cincin emas tumpang tindih
+     * di sudut kanan atas
      * (senada dengan halaman Login PICO).
      */
     public static class GradientHeaderPanel extends JPanel {
@@ -151,7 +160,9 @@ public class PicoTheme {
         }
     }
 
-    /** Panel kartu putih mengambang dengan sudut membulat besar & bayangan lembut. */
+    /**
+     * Panel kartu putih mengambang dengan sudut membulat besar & bayangan lembut.
+     */
     public static class CardPanel extends JPanel {
         private final int radius;
         private final boolean dark;
@@ -206,7 +217,9 @@ public class PicoTheme {
         return new CardPanel(24, false);
     }
 
-    /** Tombol modern bersudut membulat dengan opsi border & drop shadow berwarna. */
+    /**
+     * Tombol modern bersudut membulat dengan opsi border & drop shadow berwarna.
+     */
     public static class ModernButton extends JButton {
         private Color baseColor;
         private Color hoverColor;
@@ -307,7 +320,10 @@ public class PicoTheme {
         }
     }
 
-    /** Tombol aksi utama oranye amber dengan teks navy pekat & bayangan hangat (seperti tombol Login). */
+    /**
+     * Tombol aksi utama oranye amber dengan teks navy pekat & bayangan hangat
+     * (seperti tombol Login).
+     */
     public static ModernButton primaryButton(String text) {
         ModernButton btn = new ModernButton(text, ORANGE, TEXT_PRIMARY);
         btn.setShadowColor(new Color(0xE8, 0x99, 0x40, 72));
@@ -408,7 +424,7 @@ public class PicoTheme {
      * Kartu menu untuk katalog pelanggan (Form 3) bergaya kartu putih bersih.
      */
     public static JPanel createMenuCard(String nama, String stand, String kategori,
-                                        int harga, int stok, Runnable onPilih) {
+            int harga, int stok, Runnable onPilih) {
         CardPanel card = new CardPanel(16, false);
         card.setLayout(new BorderLayout(8, 8));
         card.setBorder(new EmptyBorder(14, 14, 16, 14));
@@ -464,7 +480,9 @@ public class PicoTheme {
         return card;
     }
 
-    /** Border membulat dengan efek pendaran (glow) oranye saat kolom input fokus. */
+    /**
+     * Border membulat dengan efek pendaran (glow) oranye saat kolom input fokus.
+     */
     public static class FocusGlowBorder extends AbstractBorder {
         private final int radius;
         private boolean focused;
@@ -510,7 +528,10 @@ public class PicoTheme {
         }
     }
 
-    /** Menerapkan gaya input membulat dengan efek focus glow oranye (seperti desain Login PICO). */
+    /**
+     * Menerapkan gaya input membulat dengan efek focus glow oranye (seperti desain
+     * Login PICO).
+     */
     public static void styleField(JTextField field) {
         field.setFont(FONT_BODY);
         field.setForeground(TEXT_PRIMARY);
@@ -541,7 +562,260 @@ public class PicoTheme {
         styleField(field);
     }
 
-    /** Membatasi JTextField agar hanya dapat menerima karakter angka (0-9) hingga panjang maksimal tertentu. */
+    /**
+     * Label kecil untuk pesan validasi real-time (merah saat salah, hijau saat
+     * valid).
+     */
+    public static JLabel validationHintLabel() {
+        JLabel lbl = new JLabel(" ");
+        lbl.setFont(new Font(FONT_FAMILY, Font.PLAIN, 11));
+        lbl.setForeground(TEXT_MUTED);
+        return lbl;
+    }
+
+    /**
+     * Memasang event KeyListener (keyTyped) untuk menolak karakter non-angka secara
+     * instan
+     * sekaligus memicu umpan balik pada hintLabel, dilengkapi filter paste
+     * (DocumentFilter).
+     */
+    public static void attachNumericKeyEvent(JTextField field, int maxLength,
+            JLabel hintLabel, String nonDigitMsg) {
+        // Lapis 1 (DocumentFilter): menyaring huruf jika user melakukan copy-paste
+        // (Ctrl+V)
+        applyDigitsOnly(field, maxLength);
+        // Lapis 2 (Event KeyAdapter): berjalan setiap kali tombol keyboard ditekan
+        field.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyTyped(KeyEvent e) {
+                char c = e.getKeyChar();
+                // Abaikan tombol kontrol seperti Backspace, Delete, dan Enter agar tetap
+                // berfungsi
+                if (Character.isISOControl(c)) {
+                    return;
+                }
+                if (!Character.isDigit(c)) {
+                    // e.consume() membatalkan event ketikan sehingga huruf/simbol tidak masuk ke
+                    // field
+                    e.consume();
+                    if (hintLabel != null && nonDigitMsg != null) {
+                        hintLabel.setForeground(DANGER);
+                        hintLabel.setText(nonDigitMsg);
+                    }
+                } else if (field.getSelectedText() == null && field.getText().length() >= maxLength) {
+                    // Batasi jumlah digit maksimal agar tidak melebihi batas kolom database
+                    e.consume();
+                }
+            }
+        });
+    }
+
+    /**
+     * Memasang event DocumentListener & FocusListener agar validasi format berjalan
+     * real-time
+     * saat mengetik maupun saat kursor berpindah kolom.
+     */
+    public static void attachLiveValidation(JTextField field, Predicate<String> validator,
+            JLabel hintLabel, String invalidMsg, String validMsg) {
+        // Logic pengecekan: kosong -> bersihkan pesan; valid -> hijau (✓); belum valid
+        // -> merah
+        Runnable updateHint = () -> {
+            String value = field.getText().trim();
+            if (value.isEmpty()) {
+                hintLabel.setText(" ");
+                hintLabel.setForeground(TEXT_MUTED);
+            } else if (validator.test(value)) {
+                hintLabel.setForeground(SUCCESS);
+                hintLabel.setText("\u2713 " + validMsg);
+            } else {
+                hintLabel.setForeground(DANGER);
+                hintLabel.setText(invalidMsg);
+            }
+        };
+
+        // Event DocumentListener: otomatis terpanggil setiap ada huruf ditambah atau
+        // dihapus
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                updateHint.run();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                updateHint.run();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                updateHint.run();
+            }
+        });
+
+        // Event FocusAdapter: memastikan status validasi diperbarui saat kursor keluar
+        // dari kolom
+        field.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                updateHint.run();
+            }
+        });
+    }
+
+    /**
+     * Membungkus JTextField nomor HP dengan badge prefix "+62" bergaya PICO di sisi
+     * kiri (Opsi B).
+     */
+    public static JPanel wrapPhonePrefixField(JTextField field) {
+        JPanel wrap = new JPanel(new BorderLayout(6, 0));
+        wrap.setOpaque(false);
+
+        JLabel badge = new JLabel("+62", SwingConstants.CENTER) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(NAVY);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        badge.setFont(new Font(FONT_FAMILY, Font.BOLD, 13));
+        badge.setForeground(Color.WHITE);
+        badge.setOpaque(false);
+        badge.setPreferredSize(new Dimension(54, 42));
+
+        wrap.add(badge, BorderLayout.WEST);
+        wrap.add(field, BorderLayout.CENTER);
+        return wrap;
+    }
+
+    /**
+     * Event khusus nomor HP Indonesia dengan badge "+62" adaptif:
+     * - Mengetik 08xxx / 628xxx / +628xxx otomatis disesuaikan menjadi 8xxx (tidak
+     * dobel 0 atau 62).
+     * - Angka 8 TIDAK dikunci, tetapi langsung terdeteksi valid/tidak secara
+     * real-time.
+     * - Ketikan huruf/simbol ditolak oleh KeyAdapter (e.consume()).
+     */
+    public static void attachIndonesianPhoneEvent(JTextField field, JLabel hintLabel) {
+        final int maxDigitsAfter62 = 13; // 8 + maksimal 12 digit
+        if (field.getDocument() instanceof AbstractDocument) {
+            ((AbstractDocument) field.getDocument()).setDocumentFilter(new DocumentFilter() {
+                @Override
+                public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
+                        throws BadLocationException {
+                    replace(fb, offset, 0, string, attr);
+                }
+
+                @Override
+                public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
+                        throws BadLocationException {
+                    String current = fb.getDocument().getText(0, fb.getDocument().getLength());
+                    String inserted = text == null ? "" : text;
+                    String combined = current.substring(0, offset) + inserted + current.substring(offset + length);
+
+                    // Ambil hanya angka
+                    StringBuilder sb = new StringBuilder(combined.length());
+                    for (int i = 0; i < combined.length(); i++) {
+                        char c = combined.charAt(i);
+                        if (c >= '0' && c <= '9') {
+                            sb.append(c);
+                        }
+                    }
+                    String normalized = sb.toString();
+
+                    // Auto-adaptasi prefix +62: hapus awalan '62' (jika lanjut 8/0) dan awalan '0'
+                    // agar tidak dobel
+                    if (normalized.startsWith("628") || normalized.startsWith("620")) { // adaptasi nomer
+                        normalized = normalized.substring(2);
+                    }
+                    while (normalized.startsWith("0")) {
+                        normalized = normalized.substring(1);
+                    }
+                    if (normalized.length() > maxDigitsAfter62) {
+                        normalized = normalized.substring(0, maxDigitsAfter62);
+                    }
+                    super.replace(fb, 0, fb.getDocument().getLength(), normalized, attrs);
+                }
+            });
+        }
+
+        // Event KeyAdapter: tolak huruf/simbol saat mengetik (kecuali '+' di awal agar
+        // tidak mengganggu saat ketik +62)
+        field.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyTyped(KeyEvent e) {
+                char c = e.getKeyChar();
+                if (Character.isISOControl(c)) {
+                    return;
+                }
+                if (c == '+' && field.getCaretPosition() == 0) {
+                    e.consume();
+                    return;
+                }
+                if (!Character.isDigit(c)) {
+                    e.consume();
+                    if (hintLabel != null) {
+                        hintLabel.setForeground(DANGER);
+                        hintLabel.setText("No. HP hanya boleh berisi angka.");
+                    }
+                }
+            }
+        });
+
+        // Event DocumentListener & FocusAdapter: deteksi awalan '8' dan panjang 9-13
+        // digit tanpa mengunci angka '8'
+        Runnable updatePhoneHint = () -> {
+            if (hintLabel == null) {
+                return;
+            }
+            String value = field.getText().trim();
+            if (value.isEmpty()) {
+                hintLabel.setText(" ");
+                hintLabel.setForeground(TEXT_MUTED);
+            } else if (!value.startsWith("8")) {
+                hintLabel.setForeground(DANGER);
+                hintLabel.setText("No. HP Indonesia wajib diawali angka 8 setelah +62 (contoh: 812xxxx).");
+            } else if (value.length() < 9 || value.length() > maxDigitsAfter62) {
+                hintLabel.setForeground(DANGER);
+                hintLabel.setText("Panjang nomor setelah +62 wajib 9–13 digit (contoh: 81234567890).");
+            } else {
+                hintLabel.setForeground(SUCCESS);
+                hintLabel.setText("\u2713 Format No. HP valid (+62" + value + ")");
+            }
+        };
+
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                updatePhoneHint.run();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                updatePhoneHint.run();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                updatePhoneHint.run();
+            }
+        });
+
+        field.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                updatePhoneHint.run();
+            }
+        });
+    }
+
+    /**
+     * Membatasi JTextField agar hanya dapat menerima karakter angka (0-9) hingga
+     * panjang maksimal tertentu.
+     */
     public static void applyDigitsOnly(JTextField field, int maxLength) {
         if (!(field.getDocument() instanceof AbstractDocument)) {
             return;
@@ -589,10 +863,15 @@ public class PicoTheme {
         });
     }
 
-    /** Membuka dialog pemilihan berkas yang hanya mengizinkan format file gambar (.jpg, .jpeg, .png, .webp). */
+    /**
+     * Membuka dialog pemilihan berkas yang hanya mengizinkan format file gambar
+     * bukan pdf (.jpg, .jpeg, .png, .webp).
+     */
     public static File chooseImageFile(Component parent, String dialogTitle) {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle(dialogTitle);
+        // Nonaktifkan opsi "All Files" agar file non-gambar `(.pdf, .exe, .txt)
+        // disembunyikan
         fc.setAcceptAllFileFilterUsed(false);
         FileNameExtensionFilter imageFilter = new FileNameExtensionFilter(
                 "File Gambar (*.jpg, *.jpeg, *.png, *.webp)",
@@ -603,6 +882,8 @@ public class PicoTheme {
             return null;
         }
         File selected = fc.getSelectedFile();
+        // Validasi ulang ekstensi file untuk berjaga jika user mengetik paksa nama file
+        // non-gambar
         if (selected == null || !selected.isFile() || !hasImageExtension(selected.getName())) {
             JOptionPane.showMessageDialog(parent,
                     "File yang dipilih tidak valid.\nHarap pilih file gambar berformat .jpg, .jpeg, .png, atau .webp.",
@@ -628,14 +909,32 @@ public class PicoTheme {
         cb.setForeground(TEXT_PRIMARY);
     }
 
+    // qty hsnys binya bisa angka
     public static void styleSpinner(JSpinner sp) {
         sp.setFont(FONT_BODY);
         JComponent editor = sp.getEditor();
         if (editor instanceof JSpinner.DefaultEditor) {
-            JTextField tf = ((JSpinner.DefaultEditor) editor).getTextField();
+            JFormattedTextField tf = ((JSpinner.DefaultEditor) editor).getTextField();
             tf.setFont(FONT_BODY);
             tf.setForeground(TEXT_PRIMARY);
             tf.setBackground(Color.WHITE);
+            // Kunci formatter JSpinner agar tidak menerima karakter non-angka (termasuk
+            // saat paste)
+            if (tf.getFormatter() instanceof DefaultFormatter) {
+                DefaultFormatter formatter = (DefaultFormatter) tf.getFormatter();
+                formatter.setAllowsInvalid(false);
+                formatter.setCommitsOnValidEdit(true);
+            }
+            // Event KeyAdapter: langsung tolak huruf/simbol saat diketik di QTY & Stok
+            tf.addKeyListener(new KeyAdapter() {
+                @Override
+                public void keyTyped(KeyEvent e) {
+                    char c = e.getKeyChar();
+                    if (!Character.isISOControl(c) && !Character.isDigit(c)) { // is digit biar bisa angka hihu!!
+                        e.consume();
+                    }
+                }
+            });
         }
     }
 
@@ -665,7 +964,7 @@ public class PicoTheme {
         header.setDefaultRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int col) {
+                    boolean hasFocus, int row, int col) {
                 JLabel lbl = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, col);
                 lbl.setBackground(TAB_TRACK);
                 lbl.setForeground(TEXT_PRIMARY);
@@ -679,7 +978,7 @@ public class PicoTheme {
         table.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int col) {
+                    boolean hasFocus, int row, int col) {
                 JLabel lbl = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, col);
                 lbl.setBorder(new EmptyBorder(4, 10, 4, 10));
                 if (!isSelected) {
@@ -699,7 +998,7 @@ public class PicoTheme {
         return new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int col) {
+                    boolean hasFocus, int row, int col) {
                 JLabel lbl = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, col);
                 lbl.setHorizontalAlignment(SwingConstants.CENTER);
                 lbl.setFont(FONT_BOLD);
