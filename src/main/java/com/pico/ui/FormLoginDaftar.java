@@ -15,10 +15,14 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
 import java.io.File;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -37,37 +41,34 @@ import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 
 /**
- * FORM 1: Login, Daftar Pelanggan, dan Lupa Password (Pelanggan, Penjual &
- * Admin).
- * Desain mengikuti tampilan modern PICO: Split Navy-Cream Background, Ornamen
- * Geometris,
- * Floating White Card, Segmented Tab Bar, Pil Role Selector, Focus-Glow Inputs,
- * dan Demo Chips.
+ * FORM 1: Pilih Peran, Login (Pembeli / Penjual), Daftar Pelanggan, dan Lupa Password.
+ * Mempertahankan kerangka Split Navy-Cream & Floating White Card, dengan alur dan tombol
+ * menyerupai aplikasi PICO asli (Role Picker -> Masuk sesuai peran -> Daftar / Lupa Password).
  */
 public class FormLoginDaftar extends JFrame {
 
-    private static final String CARD_LOGIN = "login";
+    private static final String CARD_ROLE   = "role";
+    private static final String CARD_LOGIN  = "login";
     private static final String CARD_DAFTAR = "daftar";
-    private static final String CARD_LUPA = "lupa";
+    private static final String CARD_LUPA   = "lupa";
 
     private final AppContext ctx;
     private CardLayout cardLayout;
     private JPanel formHolder;
 
-    // Tab buttons
-    private TabButton tabLogin;
-    private TabButton tabDaftar;
-    private TabButton tabLupa;
+    // Peran aktif ("pelanggan" = Pembeli, "penjual" = Penjual)
+    private String selectedRole = "pelanggan";
 
-    // Login state
-    private String selectedRoleLogin = "pelanggan";
-    private RolePillButton btnRolePelanggan;
-    private RolePillButton btnRolePenjual;
-    private RolePillButton btnRoleAdmin;
+    // Komponen dinamis pada kartu Login
+    private JLabel lblLoginTitle;
+    private JLabel lblLoginSubtitle;
+    private JLabel lblUserLoginCaption;
     private JTextField txtUserLogin;
     private JPasswordField txtPassLogin;
+    private JPanel loginBottomSwitchHolder;
+    private CardLayout loginBottomSwitchLayout;
 
-    // Daftar state
+    // Komponen Daftar Pelanggan
     private JRadioButton rbPolinema;
     private JRadioButton rbUmum;
     private JPanel polinemaSection;
@@ -81,10 +82,8 @@ public class FormLoginDaftar extends JFrame {
     private JPasswordField txtDaftarPass;
     private JPasswordField txtDaftarKonf;
 
-    // Lupa password state
-    private String selectedRoleLupa = "pelanggan";
-    private RolePillButton btnLupaPelanggan;
-    private RolePillButton btnLupaPenjual;
+    // Komponen Lupa Password
+    private JLabel lblLupaRoleInfo;
     private JTextField txtLupaUser;
     private JTextField txtLupaHp;
     private JPasswordField txtLupaPassBaru;
@@ -106,7 +105,7 @@ public class FormLoginDaftar extends JFrame {
         root.add(buildFloatingCardWrapper(), BorderLayout.CENTER);
 
         setContentPane(root);
-        selectTab(CARD_LOGIN);
+        showCard(CARD_ROLE);
     }
 
     /**
@@ -150,7 +149,7 @@ public class FormLoginDaftar extends JFrame {
         JPanel hero = new JPanel();
         hero.setOpaque(false);
         hero.setLayout(new BoxLayout(hero, BoxLayout.Y_AXIS));
-        hero.setBorder(new EmptyBorder(30, 34, 18, 34));
+        hero.setBorder(new EmptyBorder(28, 34, 16, 34));
 
         JLabel lblWelcome = new JLabel("S E L A M A T   D A T A N G");
         lblWelcome.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 11));
@@ -175,22 +174,22 @@ public class FormLoginDaftar extends JFrame {
         return hero;
     }
 
-    /** Kartu putih mengambang yang menumpuk tepat di batas navy & krem. */
+    /** Kartu putih mengambang yang menampung 4 layar alur PICO asli via CardLayout. */
     private JPanel buildFloatingCardWrapper() {
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setOpaque(false);
         wrap.setBorder(new EmptyBorder(4, 24, 24, 24));
 
         PicoTheme.CardPanel card = new PicoTheme.CardPanel(26, false);
-        card.setBorder(new EmptyBorder(20, 22, 22, 22));
-        card.setLayout(new BorderLayout(0, 16));
-
-        card.add(buildSegmentedTabs(), BorderLayout.NORTH);
+        card.setBorder(new EmptyBorder(22, 24, 20, 24));
+        card.setLayout(new BorderLayout());
 
         cardLayout = new CardLayout();
         formHolder = new JPanel(cardLayout);
         formHolder.setOpaque(false);
-        formHolder.add(buildLoginPanel(), CARD_LOGIN);
+
+        formHolder.add(buildRolePickerPanel(), CARD_ROLE);
+        formHolder.add(wrapScrollable(buildLoginPanel()), CARD_LOGIN);
         formHolder.add(wrapScrollable(buildDaftarPanel()), CARD_DAFTAR);
         formHolder.add(wrapScrollable(buildLupaPanel()), CARD_LUPA);
 
@@ -209,47 +208,13 @@ public class FormLoginDaftar extends JFrame {
         return sp;
     }
 
-    /**
-     * Bar tab tersegmentasi (Login | Daftar Pelanggan | Lupa Password) di dalam
-     * track krem.
-     */
-    private JPanel buildSegmentedTabs() {
-        JPanel track = new JPanel(new GridLayout(1, 3, 4, 0)) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(PicoTheme.TAB_TRACK);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
-                g2.dispose();
-            }
-        };
-        track.setOpaque(false);
-        track.setBorder(new EmptyBorder(5, 5, 5, 5));
-        track.setPreferredSize(new Dimension(0, 48));
-
-        tabLogin = new TabButton("Login");
-        tabDaftar = new TabButton("Daftar Pelanggan");
-        tabLupa = new TabButton("Lupa Password");
-
-        tabLogin.addActionListener(e -> selectTab(CARD_LOGIN));
-        tabDaftar.addActionListener(e -> selectTab(CARD_DAFTAR));
-        tabLupa.addActionListener(e -> selectTab(CARD_LUPA));
-
-        track.add(tabLogin);
-        track.add(tabDaftar);
-        track.add(tabLupa);
-        return track;
-    }
-
-    private void selectTab(String cardName) {
-        tabLogin.setActive(CARD_LOGIN.equals(cardName));
-        tabDaftar.setActive(CARD_DAFTAR.equals(cardName));
-        tabLupa.setActive(CARD_LUPA.equals(cardName));
+    private void showCard(String cardName) {
         cardLayout.show(formHolder, cardName);
     }
 
-    private JPanel buildLoginPanel() {
+    // ==================== 1. LAYAR PILIH PERAN (ROLE PICKER) ====================
+
+    private JPanel buildRolePickerPanel() {
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setOpaque(false);
         GridBagConstraints gc = new GridBagConstraints();
@@ -257,83 +222,55 @@ public class FormLoginDaftar extends JFrame {
         gc.weightx = 1.0;
         gc.fill = GridBagConstraints.HORIZONTAL;
         gc.anchor = GridBagConstraints.NORTHWEST;
+        int row = 0;
 
-        // 1. MASUK SEBAGAI + 3 Role Pills
-        gc.gridy = 0;
-        gc.insets = new Insets(2, 0, 6, 0);
-        panel.add(PicoTheme.microLabel("MASUK SEBAGAI"), gc);
+        JLabel lblTitle = new JLabel("Mau masuk sebagai apa?");
+        lblTitle.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 21));
+        lblTitle.setForeground(PicoTheme.TEXT_PRIMARY);
+        gc.gridy = row++;
+        gc.insets = new Insets(4, 2, 4, 2);
+        panel.add(lblTitle, gc);
 
-        JPanel roleRow = new JPanel(new GridLayout(1, 3, 10, 0));
-        roleRow.setOpaque(false);
-        roleRow.setPreferredSize(new Dimension(0, 42));
+        JLabel lblSub = new JLabel("Pilih sesuai peranmu di Kantin AX");
+        lblSub.setFont(new Font(PicoTheme.FONT_FAMILY, Font.PLAIN, 13));
+        lblSub.setForeground(PicoTheme.TEXT_MUTED);
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 2, 18, 2);
+        panel.add(lblSub, gc);
 
-        btnRolePelanggan = new RolePillButton("Pelanggan");
-        btnRolePenjual = new RolePillButton("Penjual");
-        btnRoleAdmin = new RolePillButton("Admin");
+        // Opsi 1: Saya Pembeli
+        RoleOptionCard cardPembeli = new RoleOptionCard(
+                false,
+                "Saya Pembeli",
+                "Pesan makanan dari stand kantin",
+                () -> bukaLoginUntukRole("pelanggan"));
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 12, 0);
+        panel.add(cardPembeli, gc);
 
-        btnRolePelanggan.addActionListener(e -> selectRoleLogin("pelanggan"));
-        btnRolePenjual.addActionListener(e -> selectRoleLogin("penjual"));
-        btnRoleAdmin.addActionListener(e -> selectRoleLogin("admin"));
+        // Opsi 2: Saya Penjual
+        RoleOptionCard cardPenjual = new RoleOptionCard(
+                true,
+                "Saya Penjual",
+                "Kelola pesanan dan menu stand",
+                () -> bukaLoginUntukRole("penjual"));
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 20, 0);
+        panel.add(cardPenjual, gc);
 
-        roleRow.add(btnRolePelanggan);
-        roleRow.add(btnRolePenjual);
-        roleRow.add(btnRoleAdmin);
-        selectRoleLogin("pelanggan");
-
-        gc.gridy = 1;
-        gc.insets = new Insets(0, 0, 14, 0);
-        panel.add(roleRow, gc);
-
-        // 2. USERNAME / EMAIL / NIM
-        gc.gridy = 2;
-        gc.insets = new Insets(0, 0, 6, 0);
-        panel.add(PicoTheme.microLabel("USERNAME / EMAIL / NIM"), gc);
-
-        txtUserLogin = new JTextField();
-        PicoTheme.styleField(txtUserLogin);
-        txtUserLogin.setPreferredSize(new Dimension(0, 46));
-        txtUserLogin.addActionListener(e -> txtPassLogin.requestFocusInWindow());
-
-        gc.gridy = 3;
-        gc.insets = new Insets(0, 0, 14, 0);
-        panel.add(txtUserLogin, gc);
-
-        // 3. PASSWORD
-        gc.gridy = 4;
-        gc.insets = new Insets(0, 0, 6, 0);
-        panel.add(PicoTheme.microLabel("PASSWORD"), gc);
-
-        txtPassLogin = new JPasswordField();
-        PicoTheme.stylePasswordField(txtPassLogin);
-        txtPassLogin.setPreferredSize(new Dimension(0, 46));
-        txtPassLogin.addActionListener(e -> prosesLogin());
-
-        gc.gridy = 5;
-        gc.insets = new Insets(0, 0, 18, 0);
-        panel.add(txtPassLogin, gc);
-
-        // 4. Primary CTA Button
-        PicoTheme.ModernButton btnLogin = PicoTheme.primaryButton("Masuk ke Aplikasi \u2192");
-        btnLogin.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 15));
-        btnLogin.setPreferredSize(new Dimension(0, 52));
-        btnLogin.setRadius(16);
-        btnLogin.addActionListener(e -> prosesLogin());
-
-        gc.gridy = 6;
-        gc.insets = new Insets(0, 0, 14, 0);
-        panel.add(btnLogin, gc);
-
-        // 5. Akun Demo Quick-Fill Chips
+        // Chip Akun Demo di bawah 2 opsi peran
         JLabel lblDemo = new JLabel("Akun demo (klik untuk isi otomatis)", SwingConstants.CENTER);
         lblDemo.setFont(new Font(PicoTheme.FONT_FAMILY, Font.PLAIN, 12));
         lblDemo.setForeground(PicoTheme.TEXT_MUTED);
-
-        gc.gridy = 7;
+        gc.gridy = row++;
         gc.insets = new Insets(2, 0, 8, 0);
         panel.add(lblDemo, gc);
 
         JPanel chipRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         chipRow.setOpaque(false);
+
+        PicoTheme.ModernButton chipPelanggan = PicoTheme.chipButton("Pembeli Demo");
+        chipPelanggan.addActionListener(e -> isiDemo("pelanggan", "pelanggan1", "123456"));
 
         PicoTheme.ModernButton chipPenjual1 = PicoTheme.chipButton("Penjual 1");
         chipPenjual1.addActionListener(e -> isiDemo("penjual", "penjual1", "123456"));
@@ -341,38 +278,194 @@ public class FormLoginDaftar extends JFrame {
         PicoTheme.ModernButton chipPenjual2 = PicoTheme.chipButton("Penjual 2");
         chipPenjual2.addActionListener(e -> isiDemo("penjual", "penjual2", "123456"));
 
-        PicoTheme.ModernButton chipPelanggan = PicoTheme.chipButton("Pelanggan");
-        chipPelanggan.addActionListener(e -> isiDemo("pelanggan", "pelanggan1", "123456"));
-
+        chipRow.add(chipPelanggan);
         chipRow.add(chipPenjual1);
         chipRow.add(chipPenjual2);
-        chipRow.add(chipPelanggan);
 
-        gc.gridy = 8;
-        gc.insets = new Insets(0, 0, 4, 0);
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 12, 0);
         panel.add(chipRow, gc);
 
-        // Filler agar semua elemen rata atas
-        gc.gridy = 9;
+        // Spacer pendorong footer ke bawah kartu
+        gc.gridy = row++;
+        gc.weighty = 1.0;
+        panel.add(Box.createGlue(), gc);
+
+        JLabel lblFooter = new JLabel("Kantin AX \u00B7 Politeknik Negeri Malang", SwingConstants.CENTER);
+        lblFooter.setFont(new Font(PicoTheme.FONT_FAMILY, Font.PLAIN, 12));
+        lblFooter.setForeground(PicoTheme.TEXT_MUTED);
+        gc.gridy = row;
+        gc.weighty = 0;
+        gc.insets = new Insets(6, 0, 2, 0);
+        panel.add(lblFooter, gc);
+
+        return panel;
+    }
+
+    private void bukaLoginUntukRole(String role) {
+        this.selectedRole = role;
+        boolean penjual = "penjual".equalsIgnoreCase(role);
+
+        lblLoginTitle.setText(penjual ? "Masuk sebagai Penjual" : "Masuk sebagai Pembeli");
+        lblLoginSubtitle.setText("Pesan makanan Kantin AX tanpa antre");
+        lblUserLoginCaption.setText(penjual ? "USERNAME ATAU EMAIL" : "USERNAME / EMAIL / NIM");
+        loginBottomSwitchLayout.show(loginBottomSwitchHolder, penjual ? "penjual" : "pelanggan");
+
+        txtUserLogin.setText("");
+        txtPassLogin.setText("");
+        showCard(CARD_LOGIN);
+        txtUserLogin.requestFocusInWindow();
+    }
+
+    private void isiDemo(String role, String user, String pass) {
+        bukaLoginUntukRole(role);
+        txtUserLogin.setText(user);
+        txtPassLogin.setText(pass);
+    }
+
+    // ==================== 2. LAYAR LOGIN (PEMBELI / PENJUAL) ====================
+
+    private JPanel buildLoginPanel() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setOpaque(false);
+        panel.setBorder(new EmptyBorder(2, 2, 8, 6));
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.gridx = 0;
+        gc.weightx = 1.0;
+        gc.fill = GridBagConstraints.HORIZONTAL;
+        gc.anchor = GridBagConstraints.NORTHWEST;
+        int row = 0;
+
+        lblLoginTitle = new JLabel("Masuk sebagai Pembeli");
+        lblLoginTitle.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 22));
+        lblLoginTitle.setForeground(PicoTheme.TEXT_PRIMARY);
+        gc.gridy = row++;
+        gc.insets = new Insets(2, 0, 4, 0);
+        panel.add(lblLoginTitle, gc);
+
+        lblLoginSubtitle = new JLabel("Pesan makanan Kantin AX tanpa antre");
+        lblLoginSubtitle.setFont(new Font(PicoTheme.FONT_FAMILY, Font.PLAIN, 13));
+        lblLoginSubtitle.setForeground(PicoTheme.TEXT_MUTED);
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 18, 0);
+        panel.add(lblLoginSubtitle, gc);
+
+        // Input Username / Email / NIM (label tetap di atas kotak)
+        lblUserLoginCaption = PicoTheme.microLabel("USERNAME / EMAIL / NIM");
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 6, 0);
+        panel.add(lblUserLoginCaption, gc);
+
+        txtUserLogin = new JTextField();
+        PicoTheme.styleField(txtUserLogin);
+        txtUserLogin.setPreferredSize(new Dimension(0, 46));
+        txtUserLogin.addActionListener(e -> txtPassLogin.requestFocusInWindow());
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 14, 0);
+        panel.add(txtUserLogin, gc);
+
+        // Input Password + tombol ikon mata (lihat/sembunyikan password)
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 6, 0);
+        panel.add(PicoTheme.microLabel("PASSWORD"), gc);
+
+        txtPassLogin = new JPasswordField();
+        PicoTheme.stylePasswordField(txtPassLogin);
+        txtPassLogin.setPreferredSize(new Dimension(0, 46));
+        txtPassLogin.addActionListener(e -> prosesLogin());
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 6, 0);
+        panel.add(wrapPasswordWithEye(txtPassLogin, 46), gc);
+
+        // Link kanan: "Lupa password?"
+        JPanel forgotRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        forgotRow.setOpaque(false);
+        JButton btnLupaLink = createLinkButton("Lupa password?");
+        btnLupaLink.addActionListener(e -> bukaLupaPassword());
+        forgotRow.add(btnLupaLink);
+
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 14, 0);
+        panel.add(forgotRow, gc);
+
+        // Tombol utama oranye: "Masuk"
+        PicoTheme.ModernButton btnLogin = PicoTheme.primaryButton("Masuk");
+        btnLogin.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 15));
+        btnLogin.setPreferredSize(new Dimension(0, 50));
+        btnLogin.setRadius(16);
+        btnLogin.addActionListener(e -> prosesLogin());
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 14, 0);
+        panel.add(btnLogin, gc);
+
+        // Bagian bawah dinamis: Pembeli ("Belum punya akun? Daftar") vs Penjual (kotak info biru)
+        loginBottomSwitchLayout = new CardLayout();
+        loginBottomSwitchHolder = new JPanel(loginBottomSwitchLayout);
+        loginBottomSwitchHolder.setOpaque(false);
+
+        JPanel pembeliPrompt = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 4));
+        pembeliPrompt.setOpaque(false);
+        JLabel lblBelum = new JLabel("Belum punya akun?");
+        lblBelum.setFont(PicoTheme.FONT_BODY);
+        lblBelum.setForeground(PicoTheme.TEXT_MUTED);
+        JButton btnKeDaftar = createLinkButton("Daftar");
+        btnKeDaftar.addActionListener(e -> showCard(CARD_DAFTAR));
+        pembeliPrompt.add(lblBelum);
+        pembeliPrompt.add(btnKeDaftar);
+
+        JPanel penjualInfo = buildSellerInfoBanner();
+
+        loginBottomSwitchHolder.add(pembeliPrompt, "pelanggan");
+        loginBottomSwitchHolder.add(penjualInfo, "penjual");
+
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 10, 0);
+        panel.add(loginBottomSwitchHolder, gc);
+
+        // Link "<- Ganti peran"
+        JPanel backRoleRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        backRoleRow.setOpaque(false);
+        JButton btnGantiPeran = createLinkButton("\u2190 Ganti peran");
+        btnGantiPeran.addActionListener(e -> showCard(CARD_ROLE));
+        backRoleRow.add(btnGantiPeran);
+
+        gc.gridy = row++;
+        gc.insets = new Insets(2, 0, 4, 0);
+        panel.add(backRoleRow, gc);
+
+        gc.gridy = row;
         gc.weighty = 1.0;
         panel.add(Box.createGlue(), gc);
 
         return panel;
     }
 
-    private void selectRoleLogin(String role) {
-        this.selectedRoleLogin = role;
-        btnRolePelanggan.setSelectedRole("pelanggan".equals(role));
-        btnRolePenjual.setSelectedRole("penjual".equals(role));
-        btnRoleAdmin.setSelectedRole("admin".equals(role));
+    /** Kotak info biru lembut khusus halaman Masuk sebagai Penjual (seperti PICO asli). */
+    private JPanel buildSellerInfoBanner() {
+        JPanel banner = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(0xEA, 0xF2, 0xFF));
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        banner.setOpaque(false);
+        banner.setBorder(new EmptyBorder(11, 14, 11, 14));
+
+        JLabel lblInfo = new JLabel("<html><div style='line-height:1.35;'>"
+                + "Akun penjual dibuat oleh admin kantin.<br>"
+                + "Hubungi admin jika belum punya akun.</div></html>");
+        lblInfo.setFont(new Font(PicoTheme.FONT_FAMILY, Font.PLAIN, 12));
+        lblInfo.setForeground(new Color(0x1E, 0x3A, 0x8A));
+        banner.add(lblInfo, BorderLayout.CENTER);
+        return banner;
     }
 
-    private void isiDemo(String role, String user, String pass) {
-        selectRoleLogin(role);
-        txtUserLogin.setText(user);
-        txtPassLogin.setText(pass);
-        txtUserLogin.requestFocusInWindow();
-    }
+    // ==================== 3. LAYAR DAFTAR PEMBELI ====================
 
     private JPanel buildDaftarPanel() {
         JPanel panel = new JPanel(new GridBagLayout());
@@ -383,6 +476,20 @@ public class FormLoginDaftar extends JFrame {
         gc.weightx = 1.0;
         gc.fill = GridBagConstraints.HORIZONTAL;
         int row = 0;
+
+        JLabel lblTitle = new JLabel("Daftar sebagai Pembeli");
+        lblTitle.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 21));
+        lblTitle.setForeground(PicoTheme.TEXT_PRIMARY);
+        gc.gridy = row++;
+        gc.insets = new Insets(2, 0, 3, 0);
+        panel.add(lblTitle, gc);
+
+        JLabel lblSub = new JLabel("Lengkapi biodata akun untuk memesan di Kantin AX");
+        lblSub.setFont(new Font(PicoTheme.FONT_FAMILY, Font.PLAIN, 13));
+        lblSub.setForeground(PicoTheme.TEXT_MUTED);
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 14, 0);
+        panel.add(lblSub, gc);
 
         // Status radio
         gc.gridy = row++;
@@ -410,8 +517,7 @@ public class FormLoginDaftar extends JFrame {
         gc.insets = new Insets(0, 0, 10, 0);
         panel.add(statusPanel, gc);
 
-        // Seksi khusus Mahasiswa Polinema (NIM + Foto KTM) — disembunyikan otomatis
-        // saat pilih Umum
+        // Seksi khusus Mahasiswa Polinema (NIM + Foto KTM) — disembunyikan otomatis saat pilih Umum
         polinemaSection = new JPanel(new GridBagLayout());
         polinemaSection.setOpaque(false);
         GridBagConstraints pgc = new GridBagConstraints();
@@ -420,8 +526,7 @@ public class FormLoginDaftar extends JFrame {
         pgc.fill = GridBagConstraints.HORIZONTAL;
         int pRow = 0;
 
-        // Event NIM: hanya terima angka (KeyAdapter) + cek panjang 12 digit real-time
-        // (DocumentListener)
+        // Event NIM: hanya terima angka (KeyAdapter) + cek panjang 12 digit real-time (DocumentListener)
         txtDaftarNim = createStyledField();
         JLabel lblNimHint = PicoTheme.validationHintLabel();
         PicoTheme.attachNumericKeyEvent(txtDaftarNim, 12, lblNimHint,
@@ -450,8 +555,7 @@ public class FormLoginDaftar extends JFrame {
         pgc.insets = new Insets(0, 0, 10, 0);
         polinemaSection.add(ktmPanel, pgc);
 
-        // Event ActionListener pada radio status: tampilkan NIM & KTM untuk Polinema,
-        // sembunyikan untuk Umum
+        // Event ActionListener pada radio status: tampilkan NIM & KTM untuk Polinema, sembunyikan untuk Umum
         rbPolinema.addActionListener(e -> {
             polinemaSection.setVisible(true);
             panel.revalidate();
@@ -472,14 +576,12 @@ public class FormLoginDaftar extends JFrame {
 
         txtDaftarNama = createStyledField();
         txtDaftarUser = createStyledField();
-        // Event No. HP Indonesia (+62 adaptif): 08xxx/628xxx otomatis -> 8xxx, angka 8
-        // tidak dikunci tapi terdeteksi live
+        // Event No. HP Indonesia (+62 adaptif): 08xxx/628xxx otomatis -> 8xxx, angka 8 tidak dikunci tapi terdeteksi live
         txtDaftarHp = createStyledField();
         JLabel lblHpHint = PicoTheme.validationHintLabel();
         PicoTheme.attachIndonesianPhoneEvent(txtDaftarHp, lblHpHint);
 
-        // Event Email: cek format '@' dan domain (misal .com / .ac.id) real-time saat
-        // mengetik
+        // Event Email: cek format '@' dan domain (misal .com / .ac.id) real-time saat mengetik
         txtDaftarEmail = createStyledField();
         JLabel lblEmailHint = PicoTheme.validationHintLabel();
         PicoTheme.attachLiveValidation(txtDaftarEmail, AuthService::isValidEmail, lblEmailHint,
@@ -493,20 +595,47 @@ public class FormLoginDaftar extends JFrame {
         row = addStackedField(panel, gc, row, "NO. HANDPHONE (INDONESIA)",
                 PicoTheme.wrapPhonePrefixField(txtDaftarHp), lblHpHint);
         row = addStackedField(panel, gc, row, "EMAIL", txtDaftarEmail, lblEmailHint);
-        row = addStackedField(panel, gc, row, "PASSWORD (MIN. 6 KARAKTER)", txtDaftarPass);
-        row = addStackedField(panel, gc, row, "KONFIRMASI PASSWORD", txtDaftarKonf);
+        row = addStackedField(panel, gc, row, "PASSWORD (MIN. 6 KARAKTER)",
+                wrapPasswordWithEye(txtDaftarPass, 42));
+        row = addStackedField(panel, gc, row, "KONFIRMASI PASSWORD",
+                wrapPasswordWithEye(txtDaftarKonf, 42));
 
-        PicoTheme.ModernButton btnDaftar = PicoTheme.primaryButton("Daftar Akun Pelanggan \u2192");
-        btnDaftar.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 14));
+        PicoTheme.ModernButton btnDaftar = PicoTheme.primaryButton("Daftar");
+        btnDaftar.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 15));
         btnDaftar.setPreferredSize(new Dimension(0, 48));
         btnDaftar.setRadius(16);
         btnDaftar.addActionListener(e -> prosesDaftar());
 
-        gc.gridy = row;
-        gc.insets = new Insets(10, 0, 4, 0);
+        gc.gridy = row++;
+        gc.insets = new Insets(8, 0, 10, 0);
         panel.add(btnDaftar, gc);
 
+        JPanel backLoginRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 0));
+        backLoginRow.setOpaque(false);
+        JButton btnKembaliMasuk = createLinkButton("\u2190 Kembali ke Masuk");
+        btnKembaliMasuk.addActionListener(e -> showCard(CARD_LOGIN));
+        backLoginRow.add(btnKembaliMasuk);
+
+        gc.gridy = row;
+        gc.insets = new Insets(2, 0, 4, 0);
+        panel.add(backLoginRow, gc);
+
         return panel;
+    }
+
+    // ==================== 4. LAYAR LUPA PASSWORD ====================
+
+    private void bukaLupaPassword() {
+        boolean penjual = "penjual".equalsIgnoreCase(selectedRole);
+        lblLupaRoleInfo.setText("Verifikasi data akun "
+                + (penjual ? "Penjual" : "Pembeli")
+                + " untuk membuat password baru");
+        txtLupaUser.setText("");
+        txtLupaHp.setText("");
+        txtLupaPassBaru.setText("");
+        txtLupaKonf.setText("");
+        showCard(CARD_LUPA);
+        txtLupaUser.requestFocusInWindow();
     }
 
     private JPanel buildLupaPanel() {
@@ -519,25 +648,19 @@ public class FormLoginDaftar extends JFrame {
         gc.fill = GridBagConstraints.HORIZONTAL;
         int row = 0;
 
+        JLabel lblTitle = new JLabel("Lupa Password");
+        lblTitle.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 22));
+        lblTitle.setForeground(PicoTheme.TEXT_PRIMARY);
         gc.gridy = row++;
-        gc.insets = new Insets(2, 0, 6, 0);
-        panel.add(PicoTheme.microLabel("ROLE AKUN"), gc);
+        gc.insets = new Insets(2, 0, 4, 0);
+        panel.add(lblTitle, gc);
 
-        JPanel roleRow = new JPanel(new GridLayout(1, 2, 10, 0));
-        roleRow.setOpaque(false);
-        roleRow.setPreferredSize(new Dimension(0, 40));
-
-        btnLupaPelanggan = new RolePillButton("Pelanggan");
-        btnLupaPenjual = new RolePillButton("Penjual");
-        btnLupaPelanggan.addActionListener(e -> selectRoleLupa("pelanggan"));
-        btnLupaPenjual.addActionListener(e -> selectRoleLupa("penjual"));
-        roleRow.add(btnLupaPelanggan);
-        roleRow.add(btnLupaPenjual);
-        selectRoleLupa("pelanggan");
-
+        lblLupaRoleInfo = new JLabel("Verifikasi data akun untuk membuat password baru");
+        lblLupaRoleInfo.setFont(new Font(PicoTheme.FONT_FAMILY, Font.PLAIN, 13));
+        lblLupaRoleInfo.setForeground(PicoTheme.TEXT_MUTED);
         gc.gridy = row++;
-        gc.insets = new Insets(0, 0, 12, 0);
-        panel.add(roleRow, gc);
+        gc.insets = new Insets(0, 0, 16, 0);
+        panel.add(lblLupaRoleInfo, gc);
 
         txtLupaUser = createStyledField();
         txtLupaHp = createStyledField();
@@ -547,20 +670,32 @@ public class FormLoginDaftar extends JFrame {
         txtLupaKonf = createStyledPasswordField();
 
         row = addStackedField(panel, gc, row, "USERNAME / EMAIL / NIM", txtLupaUser);
-        row = addStackedField(panel, gc, row, "NO. HP TERDAFTAR (INDONESIA)",
+        row = addStackedField(panel, gc, row, "NO. HANDPHONE TERDAFTAR (INDONESIA)",
                 PicoTheme.wrapPhonePrefixField(txtLupaHp), lblLupaHpHint);
-        row = addStackedField(panel, gc, row, "PASSWORD BARU", txtLupaPassBaru);
-        row = addStackedField(panel, gc, row, "KONFIRMASI PASSWORD BARU", txtLupaKonf);
+        row = addStackedField(panel, gc, row, "PASSWORD BARU (MIN. 6 KARAKTER)",
+                wrapPasswordWithEye(txtLupaPassBaru, 42));
+        row = addStackedField(panel, gc, row, "KONFIRMASI PASSWORD BARU",
+                wrapPasswordWithEye(txtLupaKonf, 42));
 
-        PicoTheme.ModernButton btnReset = PicoTheme.primaryButton("Reset Password \u2192");
-        btnReset.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 14));
+        PicoTheme.ModernButton btnReset = PicoTheme.primaryButton("Simpan Password Baru");
+        btnReset.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 15));
         btnReset.setPreferredSize(new Dimension(0, 48));
         btnReset.setRadius(16);
         btnReset.addActionListener(e -> prosesResetPassword());
 
         gc.gridy = row++;
-        gc.insets = new Insets(10, 0, 4, 0);
+        gc.insets = new Insets(8, 0, 12, 0);
         panel.add(btnReset, gc);
+
+        JPanel backLoginRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        backLoginRow.setOpaque(false);
+        JButton btnKembali = createLinkButton("\u2190 Kembali ke Masuk");
+        btnKembali.addActionListener(e -> showCard(CARD_LOGIN));
+        backLoginRow.add(btnKembali);
+
+        gc.gridy = row++;
+        gc.insets = new Insets(0, 0, 4, 0);
+        panel.add(backLoginRow, gc);
 
         gc.gridy = row;
         gc.weighty = 1.0;
@@ -569,11 +704,7 @@ public class FormLoginDaftar extends JFrame {
         return panel;
     }
 
-    private void selectRoleLupa(String role) {
-        this.selectedRoleLupa = role;
-        btnLupaPelanggan.setSelectedRole("pelanggan".equals(role));
-        btnLupaPenjual.setSelectedRole("penjual".equals(role));
-    }
+    // ==================== HELPER KOMPONEN UI ====================
 
     private JTextField createStyledField() {
         JTextField tf = new JTextField();
@@ -587,6 +718,46 @@ public class FormLoginDaftar extends JFrame {
         PicoTheme.stylePasswordField(pf);
         pf.setPreferredSize(new Dimension(0, 42));
         return pf;
+    }
+
+    /** Tombol teks link oranye (seperti "Lupa password?", "Daftar", "<- Ganti peran"). */
+    private JButton createLinkButton(String text) {
+        JButton btn = new JButton(text);
+        btn.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 13));
+        btn.setForeground(PicoTheme.ORANGE_DARK);
+        btn.setBorder(new EmptyBorder(2, 2, 2, 2));
+        btn.setContentAreaFilled(false);
+        btn.setFocusPainted(false);
+        btn.setOpaque(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                btn.setForeground(PicoTheme.NAVY);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                btn.setForeground(PicoTheme.ORANGE_DARK);
+            }
+        });
+        return btn;
+    }
+
+    /** Membungkus JPasswordField dengan tombol ikon mata untuk melihat/menyembunyikan password. */
+    private JPanel wrapPasswordWithEye(JPasswordField pf, int height) {
+        JPanel wrap = new JPanel(new BorderLayout(6, 0));
+        wrap.setOpaque(false);
+        wrap.add(pf, BorderLayout.CENTER);
+
+        final char defaultEcho = pf.getEchoChar();
+        EyeToggleButton eyeBtn = new EyeToggleButton(height);
+        eyeBtn.addActionListener(e -> {
+            boolean showing = eyeBtn.toggleShowing();
+            pf.setEchoChar(showing ? (char) 0 : defaultEcho);
+        });
+        wrap.add(eyeBtn, BorderLayout.EAST);
+        return wrap;
     }
 
     private int addStackedField(JPanel panel, GridBagConstraints gc, int row, String label, JComponent field) {
@@ -612,62 +783,75 @@ public class FormLoginDaftar extends JFrame {
     }
 
     /**
-     * Tombol tab tersegmentasi: oranye solid saat aktif, transparan dengan teks
-     * abu-abu saat pasif.
+     * Kartu pilihan peran bergaya PICO asli ("Saya Pembeli" / "Saya Penjual")
+     * dengan kotak ikon di kiri, judul + deskripsi di tengah, dan panah chevron di kanan.
      */
-    private static class TabButton extends JButton {
-        private boolean active;
+    private static class RoleOptionCard extends JPanel {
+        private boolean hovered;
 
-        TabButton(String text) {
-            super(text);
-            setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 12));
-            setFocusPainted(false);
-            setBorderPainted(false);
-            setContentAreaFilled(false);
+        RoleOptionCard(boolean sellerIcon, String title, String subtitle, Runnable onClick) {
             setOpaque(false);
+            setLayout(new BorderLayout(14, 0));
+            setBorder(new EmptyBorder(14, 16, 14, 16));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        }
 
-        void setActive(boolean active) {
-            this.active = active;
-            setForeground(active ? PicoTheme.TEXT_PRIMARY : PicoTheme.TEXT_MUTED);
-            repaint();
-        }
+            RoleIconBadge iconBadge = new RoleIconBadge(sellerIcon);
+            add(iconBadge, BorderLayout.WEST);
 
-        @Override
-        protected void paintComponent(Graphics g) {
-            if (active) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(PicoTheme.ORANGE);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
-                g2.dispose();
-            }
-            super.paintComponent(g);
-        }
-    }
+            JPanel textBox = new JPanel();
+            textBox.setOpaque(false);
+            textBox.setLayout(new BoxLayout(textBox, BoxLayout.Y_AXIS));
 
-    /**
-     * Tombol pil pemilihan peran: Navy solid teks putih saat aktif, putih bergaris
-     * tepi saat pasif.
-     */
-    private static class RolePillButton extends JButton {
-        private boolean selectedRole;
+            JLabel lblTitle = new JLabel(title);
+            lblTitle.setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 15));
+            lblTitle.setForeground(PicoTheme.TEXT_PRIMARY);
 
-        RolePillButton(String text) {
-            super(text);
-            setFont(new Font(PicoTheme.FONT_FAMILY, Font.BOLD, 13));
-            setFocusPainted(false);
-            setBorderPainted(false);
-            setContentAreaFilled(false);
-            setOpaque(false);
-            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        }
+            JLabel lblSub = new JLabel(subtitle);
+            lblSub.setFont(new Font(PicoTheme.FONT_FAMILY, Font.PLAIN, 12));
+            lblSub.setForeground(PicoTheme.TEXT_MUTED);
 
-        void setSelectedRole(boolean selectedRole) {
-            this.selectedRole = selectedRole;
-            setForeground(selectedRole ? Color.WHITE : PicoTheme.TEXT_PRIMARY);
-            repaint();
+            textBox.add(lblTitle);
+            textBox.add(Box.createVerticalStrut(3));
+            textBox.add(lblSub);
+            add(textBox, BorderLayout.CENTER);
+
+            JComponent chevron = new JComponent() {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(hovered ? PicoTheme.ORANGE_DARK : PicoTheme.TEXT_PRIMARY);
+                    g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    int cy = getHeight() / 2;
+                    int cx = getWidth() / 2;
+                    g2.drawLine(cx - 3, cy - 5, cx + 3, cy);
+                    g2.drawLine(cx + 3, cy, cx - 3, cy + 5);
+                    g2.dispose();
+                }
+            };
+            chevron.setPreferredSize(new Dimension(18, 44));
+            chevron.setOpaque(false);
+            add(chevron, BorderLayout.EAST);
+
+            MouseAdapter mouseHandler = new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    hovered = true;
+                    repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hovered = false;
+                    repaint();
+                }
+
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    onClick.run();
+                }
+            };
+            addMouseListener(mouseHandler);
         }
 
         @Override
@@ -676,19 +860,134 @@ public class FormLoginDaftar extends JFrame {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int w = getWidth();
             int h = getHeight();
-            if (selectedRole) {
-                g2.setColor(PicoTheme.NAVY);
-                g2.fillRoundRect(0, 0, w - 1, h - 1, 16, 16);
-            } else {
-                g2.setColor(PicoTheme.BG_CARD);
-                g2.fillRoundRect(0, 0, w - 1, h - 1, 16, 16);
-                g2.setColor(PicoTheme.BORDER_INPUT);
-                g2.drawRoundRect(0, 0, w - 1, h - 1, 16, 16);
-            }
+            g2.setColor(hovered ? new Color(0xFF, 0xFA, 0xF2) : PicoTheme.BG_CARD);
+            g2.fill(new RoundRectangle2D.Double(0, 0, w - 1, h - 1, 18, 18));
+            g2.setColor(hovered ? PicoTheme.ORANGE : PicoTheme.BORDER_CARD);
+            g2.setStroke(new BasicStroke(hovered ? 1.6f : 1.1f));
+            g2.draw(new RoundRectangle2D.Double(0.5, 0.5, w - 2, h - 2, 18, 18));
             g2.dispose();
             super.paintComponent(g);
         }
     }
+
+    /** Ikon tas belanja (Pembeli) atau kios/toko (Penjual) yang digambar vektor agar tajam di semua OS. */
+    private static class RoleIconBadge extends JComponent {
+        private final boolean sellerIcon;
+
+        RoleIconBadge(boolean sellerIcon) {
+            this.sellerIcon = sellerIcon;
+            setPreferredSize(new Dimension(46, 46));
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth();
+            int h = getHeight();
+
+            g2.setColor(new Color(0xF1, 0xF5, 0xF9));
+            g2.fillRoundRect(0, 0, w, h, 14, 14);
+
+            g2.setColor(PicoTheme.NAVY);
+            g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            int cx = w / 2;
+            int cy = h / 2;
+
+            if (!sellerIcon) {
+                // Ikon tas belanja (Saya Pembeli)
+                Path2D bag = new Path2D.Double();
+                bag.moveTo(cx - 7, cy - 3);
+                bag.lineTo(cx + 7, cy - 3);
+                bag.lineTo(cx + 8, cy + 9);
+                bag.lineTo(cx - 8, cy + 9);
+                bag.closePath();
+                g2.draw(bag);
+                g2.draw(new Arc2D.Double(cx - 4, cy - 8, 8, 9, 0, 180, Arc2D.OPEN));
+            } else {
+                // Ikon kios/stand (Saya Penjual)
+                g2.drawRect(cx - 7, cy - 1, 14, 10);
+                g2.drawRect(cx - 2, cy + 3, 4, 6);
+                Path2D roof = new Path2D.Double();
+                roof.moveTo(cx - 9, cy - 1);
+                roof.lineTo(cx - 7, cy - 7);
+                roof.lineTo(cx + 7, cy - 7);
+                roof.lineTo(cx + 9, cy - 1);
+                roof.closePath();
+                g2.draw(roof);
+            }
+            g2.dispose();
+        }
+    }
+
+    /** Tombol ikon mata vektor untuk toggle lihat/sembunyikan password. */
+    private static class EyeToggleButton extends JButton {
+        private boolean showing;
+        private boolean hovered;
+
+        EyeToggleButton(int height) {
+            setPreferredSize(new Dimension(44, height));
+            setFocusPainted(false);
+            setBorderPainted(false);
+            setContentAreaFilled(false);
+            setOpaque(false);
+            setToolTipText("Tampilkan / sembunyikan password");
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    hovered = true;
+                    repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hovered = false;
+                    repaint();
+                }
+            });
+        }
+
+        boolean toggleShowing() {
+            showing = !showing;
+            repaint();
+            return showing;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth();
+            int h = getHeight();
+
+            g2.setColor(hovered ? Color.WHITE : PicoTheme.SURFACE_MUTED);
+            g2.fillRoundRect(0, 0, w - 1, h - 1, 14, 14);
+            g2.setColor(showing ? PicoTheme.ORANGE : PicoTheme.BORDER_INPUT);
+            g2.setStroke(new BasicStroke(1.2f));
+            g2.drawRoundRect(0, 0, w - 1, h - 1, 14, 14);
+
+            int cx = w / 2;
+            int cy = h / 2;
+            g2.setColor(showing ? PicoTheme.ORANGE_DARK : PicoTheme.TEXT_PRIMARY);
+            g2.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+            Path2D eye = new Path2D.Double();
+            eye.moveTo(cx - 9, cy);
+            eye.quadTo(cx, cy - 7, cx + 9, cy);
+            eye.quadTo(cx, cy + 7, cx - 9, cy);
+            g2.draw(eye);
+            g2.fillOval(cx - 2, cy - 2, 5, 5);
+
+            if (!showing) {
+                g2.drawLine(cx - 7, cy + 6, cx + 7, cy - 6);
+            }
+            g2.dispose();
+        }
+    }
+
+    // ==================== AKSI BISNIS & NAVIGASI ====================
 
     private void pilihFileKtm() {
         File f = PicoTheme.chooseImageFile(this, "Pilih Foto KTM Polinema");
@@ -698,7 +997,7 @@ public class FormLoginDaftar extends JFrame {
     }
 
     private void prosesLogin() {
-        String role = selectedRoleLogin;
+        String role = selectedRole;
         String user = txtUserLogin.getText();
         String pass = new String(txtPassLogin.getPassword());
 
@@ -706,7 +1005,7 @@ public class FormLoginDaftar extends JFrame {
             Profile profile = ctx.getAuthService().login(user, pass, role);
             if (profile == null) {
                 JOptionPane.showMessageDialog(this,
-                        "Login gagal. Cek kembali role, username/email/NIM, dan password.",
+                        "Login gagal. Cek kembali peran, username/email/NIM, dan password.",
                         "Gagal Masuk", JOptionPane.ERROR_MESSAGE);
                 return;
             }
@@ -744,9 +1043,9 @@ public class FormLoginDaftar extends JFrame {
             JOptionPane.showMessageDialog(this,
                     "Pendaftaran berhasil! Silakan login menggunakan username, email, atau NIM yang baru dibuat.",
                     "Berhasil", JOptionPane.INFORMATION_MESSAGE);
-            txtUserLogin.setText(txtDaftarUser.getText().trim());
-            selectRoleLogin("pelanggan");
-            selectTab(CARD_LOGIN);
+            String registeredUser = txtDaftarUser.getText().trim();
+            bukaLoginUntukRole("pelanggan");
+            txtUserLogin.setText(registeredUser);
         } catch (RuntimeException ex) {
             tampilkanErrorSistem("Gagal menyimpan pendaftaran", ex);
         }
@@ -759,14 +1058,14 @@ public class FormLoginDaftar extends JFrame {
                     txtLupaHp.getText(),
                     new String(txtLupaPassBaru.getPassword()),
                     new String(txtLupaKonf.getPassword()),
-                    selectedRoleLupa);
+                    selectedRole);
             if (err != null) {
                 JOptionPane.showMessageDialog(this, err, "Gagal Reset", JOptionPane.WARNING_MESSAGE);
                 return;
             }
             JOptionPane.showMessageDialog(this, "Password berhasil diubah. Silakan login kembali.",
                     "Berhasil", JOptionPane.INFORMATION_MESSAGE);
-            selectTab(CARD_LOGIN);
+            showCard(CARD_LOGIN);
         } catch (RuntimeException ex) {
             tampilkanErrorSistem("Gagal mereset password", ex);
         }
